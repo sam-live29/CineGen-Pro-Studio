@@ -11,6 +11,7 @@ There are **no sample videos, cluttered toolbars, or bloated setup forms** bundl
 | **[Quick Start](./Quick-Start.md)** | Import the repo, run it, and generate your first video in minutes. |
 | **[Prompting Guide](./Prompting-Guide.md)** | Copy-paste prompt templates and tips for sharp, cohesive results. |
 | **[Styles and Formats](./Styles-and-Formats.md)** | All 12 visual style packs, 8 platform presets, transitions, grades, and camera moves. |
+| **[Tools and Skills](./Tools-and-Skills.md)** | All 14 built-in skills, CLI helpers (`tool:check`, `tool:trim-wav`), and `promptBuilder` utilities. |
 | **[Audio and Voiceover](./Audio-and-Voiceover.md)** | Speech-only default, click/pinch removal, timing rules, and optional music/SFX. |
 | **[Exporting MP4](./Exporting-MP4.md)** | How H.264 + AAC `.mp4` export works, player shortcuts, and troubleshooting. |
 | **[Publishing to GitHub Wiki](./Publishing-to-GitHub-Wiki.md)** | How to publish these pages straight to your repository's **Wiki** tab on GitHub. |

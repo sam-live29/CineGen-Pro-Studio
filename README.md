@@ -18,15 +18,26 @@ A clean, unbranded, zero-setup video generation ground built for prompt-driven v
 
 ## What's Already Installed (Zero Setup)
 
-### 8 Built-In AI Video Skills (`skills/`)
+### 14 Built-In AI Video Skills (`skills/`)
 - `app-commercial` — App, SaaS & product launch commercials
 - `social-reels` — Vertical `9:16` Instagram Reels, TikTok & YouTube Shorts
 - `luxury-brand-film` — Luxury, watch, fragrance & flagship hardware films
 - `kinetic-explainer` — Tutorials, explainers, changelogs & B2B promos
 - `documentary-and-story` — Founder stories, cafe/lifestyle & warm 35mm lookbooks
-- `voiceover-and-sound` — Timed TTS narration, music ducking & SFX sync rules
+- `voiceover-and-sound` — Speech-only default, WAV timing & optional music/SFX rules
 - `storyboard-continuity` — 7-point visual continuity & palette locking checklist
 - `platform-safe-zones` — Exact margins for every social & web video format
+- `hook-and-retention` — First-2-second scroll-stoppers & duration beat counts
+- `product-demo-ui` — Clean app/SaaS UI framing without garbled text
+- `typography-and-lower-thirds` — Contrast polarity, word wrap & end-frame layout
+- `script-to-storyboard` — Converting raw scripts/tables into exact timed scenes
+- `image-prompt-engineering` — Locked-palette, negative-space image prompt formula
+- `qa-and-export-check` — Preflight asset, audio & MP4 export verification
+
+### Built-In Helping Tools (`src/utils/promptBuilder.ts`, `scripts/`)
+- `npm run tool:check` — Validates `defaultProject.ts`, checks local images/WAVs on disk, verifies narration fit, and reports errors
+- `npm run tool:trim-wav -- <file.wav>` — Trims silence and applies micro de-click fade-in/out to 16-bit PCM WAV narration clips
+- `promptBuilder.ts` — Prompt builder, speech duration estimator, exact frame-snapped duration splitter, camera sequence helper, and `.srt` / `.vtt` caption exporter
 
 ### 12 Video Generation Style Packs (`src/data/videoStyles.ts`)
 - `clean-saas` · `apple-minimal` · `luxury-noir` · `editorial-warm`
@@ -78,9 +89,11 @@ Keyboard shortcuts: `Space` / `K` to play or pause, `M` to mute, `F` for fullscr
 ```bash
 npm install
 npm run dev      # Express + Vite server on port 3000
-npm test         # Run unit tests
-npm run lint     # Type-check with TypeScript
-npm run build    # Build for production
+npm test              # Run unit tests
+npm run tool:check    # Preflight project & asset check
+npm run tool:trim-wav # Trim silence & de-click a WAV clip
+npm run lint          # Type-check with TypeScript
+npm run build         # Build for production
 ```
 
 ## License & Contribution Terms

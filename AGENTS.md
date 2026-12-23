@@ -27,6 +27,12 @@ This repository is a clean, pre-built, zero-setup video generation ground and br
    - `skills/voiceover-and-sound/SKILL.md` — Timed TTS narration, music ducking & SFX sync
    - `skills/storyboard-continuity/SKILL.md` — 7-point continuity & visual cohesion checklist
    - `skills/platform-safe-zones/SKILL.md` — Exact margin rules per platform
+   - `skills/hook-and-retention/SKILL.md` — First-2-second scroll-stoppers & beat counts by duration
+   - `skills/product-demo-ui/SKILL.md` — App/SaaS UI framing without garbled generated text
+   - `skills/typography-and-lower-thirds/SKILL.md` — Contrast polarity, word wrap & end-frame layout
+   - `skills/script-to-storyboard/SKILL.md` — Converting raw copy/tables into exact timed scenes
+   - `skills/image-prompt-engineering/SKILL.md` — 6-part locked-palette, negative-space image prompt formula
+   - `skills/qa-and-export-check/SKILL.md` — Preflight asset, audio & MP4 export checklist
 
 4. **Use the pre-installed Style Packs & Platform Presets.**
    - **12 Video Style Packs** (`src/data/videoStyles.ts` — `applyVideoStyleToProject` / `resolveStyleByKeyword`):
@@ -45,10 +51,12 @@ This repository is a clean, pre-built, zero-setup video generation ground and br
    - **9 Optional Synced SFX Kinds (softened envelopes):** `soft-tick`, `whoosh`, `low-impact`, `chime`, `shutter`, `riser`, `pop-click`, `bell-ping`, `bass-drop`
    - **Offline MP4 Export:** **⋮ → Download** renders crisp **H.264 `.mp4` (`avc`, Main/High Level 4.2, 8.5 Mbps @ 1080p) + 192 kbps AAC-LC audio (`1024`-sample frames)** via **WebCodecs + `mp4-muxer`** with encoder queue backpressure and `OfflineAudioContext` mixdown (with automatic `MediaRecorder` fallback).
 
-6. **Backend-only workflow & verification.**
+6. **Backend-only workflow, helping tools & verification.**
    - Save visual assets in `src/assets/images/` and optional TTS WAV narration clips in `src/assets/audio/` (via `POST /api/generate-voiceover`).
+   - Use `src/utils/promptBuilder.ts` (`buildSceneImagePrompt`, `estimateSpeechDurationSec`, `allocateSceneDurations`, `suggestCameraSequence`, `generateSubtitlesSrt`, `generateSubtitlesVtt`).
+   - Clean any WAV narration file with `npm run tool:trim-wav -- <input.wav> [output.wav]`.
    - Populate `src/data/defaultProject.ts` (`createDefaultProject()`).
-   - Run `npm test`, `npm run lint`, and `npm run build`, then verify frames and player controls on desktop (`1440×900`) and mobile (`390×844`).
+   - Run `npm run tool:check`, `npm test`, `npm run lint`, and `npm run build`, then verify frames and player controls on desktop (`1440×900`) and mobile (`390×844`).
 
 ## License & Contribution Terms
 

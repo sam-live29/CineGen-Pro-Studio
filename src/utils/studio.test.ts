@@ -35,6 +35,14 @@ import {
   resolvePlatformByKeyword,
   applyPlatformPresetToProject,
 } from '../data/platformPresets';
+import {
+  buildSceneImagePrompt,
+  estimateSpeechDurationSec,
+  allocateSceneDurations,
+  suggestCameraSequence,
+  generateSubtitlesSrt,
+  generateSubtitlesVtt,
+} from './promptBuilder';
 
 function createTestScene(id: string, title: string, durationSec: number, script: string, showBrandMark = false): Scene {
   return {
@@ -310,5 +318,40 @@ test('installed video style packs and platform presets resolve and apply cleanly
   assert.equal(styled.scenes[0].transitionIn, 'cut');
   assert.equal(styled.scenes[1].transitionIn, 'dip-black');
   assert.equal(styled.voTrack.voice, 'Charon');
+});
+
+test('promptBuilder helpers generate locked prompts, exact frame durations, camera sequences, and SRT/VTT captions', () => {
+  const prompt = buildSceneImagePrompt({
+    subject: 'Minimal floating news feed cards',
+    aspectRatio: '9:16',
+    styleDirection: 'Bright porcelain studio minimalism',
+    palette: ['#ffffff', '#f6f8fb', '#2563eb'],
+    lighting: 'Soft diffused daylight',
+    negativeSpace: 'bottom',
+  });
+  assert.ok(prompt.includes('vertical 9:16 composition'));
+  assert.ok(prompt.includes('#2563eb'));
+  assert.ok(prompt.includes('no watermark'));
+
+  assert.ok(estimateSpeechDurationSec('') === 0);
+  assert.ok(estimateSpeechDurationSec('Post your moments.') > 1);
+
+  const durations = allocateSceneDurations([1, 1, 1], 10, 30);
+  assert.equal(durations.length, 3);
+  const sum = durations.reduce((acc, d) => acc + d, 0);
+  assert.ok(Math.abs(sum - 10) < 0.001, `expected sum 10, got ${sum}`);
+
+  const seq = suggestCameraSequence(5, true);
+  assert.equal(seq.length, 5);
+  assert.equal(seq[4], 'static');
+  assert.notEqual(seq[0], seq[1]);
+
+  const fixture = createFixtureProject();
+  const srt = generateSubtitlesSrt(fixture);
+  const vtt = generateSubtitlesVtt(fixture);
+  assert.ok(srt.includes('1\n00:00:00,400 --> '));
+  assert.ok(srt.includes('Every detail, measured carefully.'));
+  assert.ok(vtt.startsWith('WEBVTT'));
+  assert.ok(vtt.includes('00:00:00.400 --> '));
 });
 
