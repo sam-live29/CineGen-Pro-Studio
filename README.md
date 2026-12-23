@@ -1,6 +1,8 @@
 # Production Studio
 
-A clean, unbranded, zero-setup video generation ground built for prompt-driven video production inside Google AI Studio. Shipped empty—with no sample videos, no bloated UI, and a full library of **built-in skills, styles, transitions, color grades, audio beds, SFX presets, and MP4 export** ready under the hood.
+A clean, unbranded, zero-setup video generation ground built for prompt-driven video production inside Google AI Studio. Shipped empty—with no sample videos, no bloated UI, speech-only audio by default, and a full library of **built-in skills, styles, transitions, color grades, optional audio beds/SFX presets, and MP4 export** ready under the hood.
+
+> **Documentation:** Browse the **[Production Studio Wiki](./wiki/Home.md)** for [Quick Start](./wiki/Quick-Start.md), [Prompting Guide](./wiki/Prompting-Guide.md), [Styles & Formats](./wiki/Styles-and-Formats.md), [Audio & Voiceover](./wiki/Audio-and-Voiceover.md), [Exporting MP4](./wiki/Exporting-MP4.md), and [Publishing to GitHub Wiki](./wiki/Publishing-to-GitHub-Wiki.md).
 
 ## How It Works
 
@@ -42,9 +44,9 @@ A clean, unbranded, zero-setup video generation ground built for prompt-driven v
 - **9 Transitions:** cut, cross-dissolve, dip-black, dip-white, slide-left, slide-right, slide-up, zoom-cut, iris-fade
 - **5 Text Animations:** fade-rise, pop-scale, slide-left, type-reveal, blur-in (plus optional eyebrow label & brand logo image)
 - **Film Finishing Passes:** optional organic grain, cinema letterbox bars, and warm sunlit bloom
-- **8 Synthesized Music Beds:** minimal-pulse, warm-strings, ambient-slate, tension-bed, bright-synth, lo-fi-warm, cinematic-boom, corporate-lift
-- **9 Synced SFX Kinds:** soft-tick, whoosh, low-impact, chime, shutter, riser, pop-click, bell-ping, bass-drop
-- **Server-Side Gemini Routes (`server.ts`):** `/api/plan-production`, `/api/revise-scene`, `/api/generate-voiceover`
+- **8 Optional Synthesized Music Beds (muted by default):** minimal-pulse, warm-strings, ambient-slate, tension-bed, bright-synth, lo-fi-warm, cinematic-boom, corporate-lift
+- **9 Optional Synced SFX Kinds (muted by default):** soft-tick, whoosh, low-impact, chime, shutter, riser, pop-click, bell-ping, bass-drop
+- **Server-Side Gemini Routes (`server.ts`):** `/api/plan-production`, `/api/revise-scene`, `/api/generate-voiceover` (clean trimmed speech WAV)
 
 ## Screenshots (Empty Stage)
 
