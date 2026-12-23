@@ -48,23 +48,24 @@ export async function renderMusicPresetBuffer(
 
   const beat = 60 / Math.max(45, Math.min(160, bpm));
 
-  // Low-pass master filter for warm non-harsh commercial mix
+  // Warm low-pass master filter prevents harsh digital brightness / pinch
   const masterFilter = offline.createBiquadFilter();
   masterFilter.type = 'lowpass';
   masterFilter.frequency.value =
     preset === 'tension-bed'
-      ? 900
+      ? 720
       : preset === 'warm-strings'
-        ? 1800
+        ? 1350
         : preset === 'bright-synth'
-          ? 2800
+          ? 1600
           : preset === 'lo-fi-warm'
-            ? 1100
+            ? 900
             : preset === 'cinematic-boom'
-              ? 1250
+              ? 950
               : preset === 'corporate-lift'
-                ? 2200
-                : 1350;
+                ? 1500
+                : 1050;
+  masterFilter.Q.value = 0.5;
   masterFilter.connect(offline.destination);
 
   // Tailored chord voicings by mood
@@ -144,19 +145,70 @@ export async function renderMusicPresetBuffer(
       } else {
         osc.frequency.value = pulseNotes[step % pulseNotes.length];
       }
-      const peak = preset === 'cinematic-boom' ? 0.24 : preset === 'minimal-pulse' ? 0.18 : 0.085;
+      const peak = preset === 'cinematic-boom' ? 0.16 : preset === 'minimal-pulse' ? 0.12 : 0.06;
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(peak, t + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(1.1, stepStride * 0.95));
+      gain.gain.linearRampToValueAtTime(peak, t + 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(1.15, stepStride * 0.95));
       osc.connect(gain);
       gain.connect(masterFilter);
       osc.start(t);
-      osc.stop(t + 1.2);
+      osc.stop(t + 1.25);
       step++;
     }
   }
 
   return offline.startRendering();
+}
+
+/**
+ * Clean broadcast voiceover signal chain:
+ * - High-pass @ 80Hz removes sub-bass rumble / plosive thump
+ * - Gentle low-pass @ 11kHz tames metallic sibilance / pinch
+ * - Soft compressor prevents digital clipping or harsh peaks
+ */
+function createSpeechProcessingChain(ctx: BaseAudioContext, destination: AudioNode): AudioNode {
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 80;
+  hp.Q.value = 0.707;
+
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 11000;
+  lp.Q.value = 0.5;
+
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -8;
+  comp.knee.value = 14;
+  comp.ratio.value = 3.5;
+  comp.attack.value = 0.01;
+  comp.release.value = 0.14;
+
+  hp.connect(lp);
+  lp.connect(comp);
+  comp.connect(destination);
+  return hp;
+}
+
+/**
+ * Schedules a speech buffer with micro fade-in/out de-click envelopes
+ * so playback and seek never produce pops or pinching transients.
+ */
+function attachDeclickEnvelope(
+  gainNode: GainNode,
+  when: number,
+  durationSec: number,
+  targetGain: number
+): void {
+  const safeDur = Math.max(0.04, durationSec);
+  const fadeIn = Math.min(0.018, safeDur * 0.25);
+  const fadeOut = Math.min(0.032, safeDur * 0.35);
+  gainNode.gain.setValueAtTime(0.0001, when);
+  gainNode.gain.linearRampToValueAtTime(Math.max(0.0001, targetGain), when + fadeIn);
+  if (safeDur > fadeIn + fadeOut) {
+    gainNode.gain.setValueAtTime(Math.max(0.0001, targetGain), when + safeDur - fadeOut);
+  }
+  gainNode.gain.linearRampToValueAtTime(0.0001, when + safeDur);
 }
 
 /**
@@ -177,10 +229,10 @@ export function scheduleSfxCue(
 
   if (kind === 'soft-tick' || kind === 'shutter') {
     const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(kind === 'shutter' ? 1400 : 1900, when);
-    osc.frequency.exponentialRampToValueAtTime(kind === 'shutter' ? 220 : 620, when + 0.08);
-    g.gain.linearRampToValueAtTime(gainLinear * 0.35, when + 0.004);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(kind === 'shutter' ? 520 : 620, when);
+    osc.frequency.exponentialRampToValueAtTime(kind === 'shutter' ? 180 : 240, when + 0.09);
+    g.gain.linearRampToValueAtTime(gainLinear * 0.16, when + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, when + 0.14);
     osc.connect(g);
     osc.start(when);
@@ -191,9 +243,9 @@ export function scheduleSfxCue(
   if (kind === 'low-impact') {
     const osc = ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(98, when);
-    osc.frequency.exponentialRampToValueAtTime(36, when + Math.min(1.2, durationSec));
-    g.gain.linearRampToValueAtTime(gainLinear * 0.55, when + 0.025);
+    osc.frequency.setValueAtTime(84, when);
+    osc.frequency.exponentialRampToValueAtTime(38, when + Math.min(1.1, durationSec));
+    g.gain.linearRampToValueAtTime(gainLinear * 0.38, when + 0.045);
     g.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.5, durationSec));
     osc.connect(g);
     osc.start(when);
@@ -204,21 +256,21 @@ export function scheduleSfxCue(
   if (kind === 'pop-click') {
     const osc = ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(860, when);
-    osc.frequency.exponentialRampToValueAtTime(240, when + 0.07);
-    g.gain.linearRampToValueAtTime(gainLinear * 0.4, when + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.09);
+    osc.frequency.setValueAtTime(380, when);
+    osc.frequency.exponentialRampToValueAtTime(160, when + 0.08);
+    g.gain.linearRampToValueAtTime(gainLinear * 0.18, when + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.11);
     osc.connect(g);
     osc.start(when);
-    osc.stop(when + 0.11);
+    osc.stop(when + 0.13);
     return;
   }
 
   if (kind === 'bell-ping') {
     const osc = ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.value = 1046.5;
-    g.gain.linearRampToValueAtTime(gainLinear * 0.24, when + 0.01);
+    osc.frequency.value = 523.25;
+    g.gain.linearRampToValueAtTime(gainLinear * 0.14, when + 0.035);
     g.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.65, durationSec));
     osc.connect(g);
     osc.start(when);
@@ -229,9 +281,9 @@ export function scheduleSfxCue(
   if (kind === 'bass-drop') {
     const osc = ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(140, when);
-    osc.frequency.exponentialRampToValueAtTime(28, when + Math.min(1.4, Math.max(0.6, durationSec)));
-    g.gain.linearRampToValueAtTime(gainLinear * 0.65, when + 0.02);
+    osc.frequency.setValueAtTime(110, when);
+    osc.frequency.exponentialRampToValueAtTime(34, when + Math.min(1.4, Math.max(0.6, durationSec)));
+    g.gain.linearRampToValueAtTime(gainLinear * 0.42, when + 0.045);
     g.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.65, durationSec));
     osc.connect(g);
     osc.start(when);
@@ -242,14 +294,14 @@ export function scheduleSfxCue(
   if (kind === 'riser') {
     const dur = Math.max(0.6, Math.min(2.5, durationSec));
     const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(110, when);
-    osc.frequency.exponentialRampToValueAtTime(660, when + dur);
+    osc.frequency.exponentialRampToValueAtTime(330, when + dur);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(300, when);
-    lp.frequency.exponentialRampToValueAtTime(2400, when + dur);
-    g.gain.linearRampToValueAtTime(gainLinear * 0.16, when + dur * 0.92);
+    lp.frequency.setValueAtTime(240, when);
+    lp.frequency.exponentialRampToValueAtTime(980, when + dur);
+    g.gain.linearRampToValueAtTime(gainLinear * 0.1, when + dur * 0.88);
     g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     osc.connect(lp);
     lp.connect(g);
@@ -259,23 +311,23 @@ export function scheduleSfxCue(
   }
 
   if (kind === 'chime') {
-    [587.33, 880.0].forEach((freq, idx) => {
+    [392.0, 523.25].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const ng = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.value = freq;
-      ng.gain.setValueAtTime(0.0001, when + idx * 0.06);
-      ng.gain.linearRampToValueAtTime(gainLinear * (idx === 0 ? 0.25 : 0.14), when + idx * 0.06 + 0.015);
-      ng.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.7, durationSec));
+      ng.gain.setValueAtTime(0.0001, when + idx * 0.07);
+      ng.gain.linearRampToValueAtTime(gainLinear * (idx === 0 ? 0.16 : 0.1), when + idx * 0.07 + 0.04);
+      ng.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.75, durationSec));
       osc.connect(ng);
       ng.connect(destination);
-      osc.start(when + idx * 0.06);
-      osc.stop(when + Math.max(0.75, durationSec + 0.1));
+      osc.start(when + idx * 0.07);
+      osc.stop(when + Math.max(0.8, durationSec + 0.1));
     });
     return;
   }
 
-  // Whoosh via filtered noise burst
+  // Soft low-passed breath/whoosh (zero harsh hiss)
   const length = Math.max(1024, Math.floor(ctx.sampleRate * Math.min(2.5, Math.max(0.3, durationSec))));
   const noiseBuf = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = noiseBuf.getChannelData(0);
@@ -285,12 +337,12 @@ export function scheduleSfxCue(
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
   const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.Q.value = 1.6;
-  filter.frequency.setValueAtTime(180, when);
-  filter.frequency.exponentialRampToValueAtTime(1250, when + durationSec * 0.45);
-  filter.frequency.exponentialRampToValueAtTime(240, when + durationSec);
-  g.gain.linearRampToValueAtTime(gainLinear * 0.22, when + durationSec * 0.4);
+  filter.type = 'lowpass';
+  filter.Q.value = 0.7;
+  filter.frequency.setValueAtTime(160, when);
+  filter.frequency.exponentialRampToValueAtTime(620, when + durationSec * 0.45);
+  filter.frequency.exponentialRampToValueAtTime(180, when + durationSec);
+  g.gain.linearRampToValueAtTime(gainLinear * 0.12, when + durationSec * 0.45);
   g.gain.exponentialRampToValueAtTime(0.0001, when + durationSec);
   src.connect(filter);
   filter.connect(g);
@@ -475,23 +527,28 @@ export class StudioAudioScheduler {
       this.activeNodes.push(src, gainNode);
     }
 
-    // 2. Voiceover clips per scene
+    // 2. Voiceover clips per scene — filtered & de-clicked for clean speech-only quality
     if (voItems.length > 0) {
       const voGainLinear = dbToGain(project.voTrack.gainDb + project.settings.masterGainDb);
+      const speechInput = createSpeechProcessingChain(ctx, dest);
+      this.activeNodes.push(speechInput);
       for (const item of voItems) {
         const src = ctx.createBufferSource();
         src.buffer = item.buf;
         src.playbackRate.value = safeRate;
         const g = ctx.createGain();
-        g.gain.value = voGainLinear;
         src.connect(g);
-        g.connect(dest);
+        g.connect(speechInput);
 
         if (item.clipStart >= startOffsetSec) {
-          src.start(now + (item.clipStart - startOffsetSec) / safeRate, 0, Math.min(item.buf.duration, item.sceneEnd - item.clipStart));
+          const playDur = Math.max(0.04, Math.min(item.buf.duration, item.sceneEnd - item.clipStart));
+          const when = now + (item.clipStart - startOffsetSec) / safeRate;
+          attachDeclickEnvelope(g, when, playDur / safeRate, voGainLinear);
+          src.start(when, 0, playDur);
         } else {
           const seekInClip = startOffsetSec - item.clipStart;
-          const playDur = Math.max(0.05, Math.min(item.buf.duration - seekInClip, item.clipEnd - startOffsetSec));
+          const playDur = Math.max(0.04, Math.min(item.buf.duration - seekInClip, item.clipEnd - startOffsetSec));
+          attachDeclickEnvelope(g, now, playDur / safeRate, voGainLinear);
           src.start(now, seekInClip, playDur);
         }
         this.activeNodes.push(src, g);
@@ -568,20 +625,21 @@ export class StudioAudioScheduler {
     if (playVo) {
       const ranges = computeSceneRanges(project.scenes);
       const voGainLinear = dbToGain(project.voTrack.gainDb + project.settings.masterGainDb);
+      const speechInput = createSpeechProcessingChain(offline, offline.destination);
       await Promise.all(
         ranges.map(async (r) => {
           if (!r.scene.voiceover.audioUrl) return;
           try {
             const buf = await decodeAudioUrl(offline as unknown as AudioContext, r.scene.voiceover.audioUrl);
             const clipStart = r.startSec + r.scene.voiceover.startOffsetSec;
-            const maxPlay = Math.max(0.05, Math.min(buf.duration, r.endSec - clipStart));
-            if (clipStart >= totalDur || maxPlay <= 0.05) return;
+            const maxPlay = Math.max(0.04, Math.min(buf.duration, r.endSec - clipStart));
+            if (clipStart >= totalDur || maxPlay <= 0.04) return;
             const src = offline.createBufferSource();
             src.buffer = buf;
             const g = offline.createGain();
-            g.gain.value = voGainLinear;
+            attachDeclickEnvelope(g, Math.max(0, clipStart), maxPlay, voGainLinear);
             src.connect(g);
-            g.connect(offline.destination);
+            g.connect(speechInput);
             src.start(Math.max(0, clipStart), 0, maxPlay);
           } catch {
             // Skip unplayable VO buffer

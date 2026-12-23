@@ -363,10 +363,108 @@ app.post('/api/revise-scene', async (req, res) => {
   }
 });
 
-// 3. Natural Voiceover Synthesis via Gemini 3.8 Flash Lite TTS (WAV output)
+function cleanWavPcm(wavBuf: Buffer, thresholdRatio = 0.015, tailMs = 45): { buf: Buffer; durationSec: number } {
+  if (wavBuf.length < 44 || wavBuf.toString('ascii', 0, 4) !== 'RIFF') {
+    return { buf: wavBuf, durationSec: 0 };
+  }
+  let offset = 12;
+  let fmt: { audioFormat: number; numChannels: number; sampleRate: number; bitsPerSample: number } | null = null;
+  let dataStart = -1;
+  let dataSize = 0;
+
+  while (offset + 8 <= wavBuf.length) {
+    const id = wavBuf.toString('ascii', offset, offset + 4);
+    const size = wavBuf.readUInt32LE(offset + 4);
+    if (id === 'fmt ') {
+      fmt = {
+        audioFormat: wavBuf.readUInt16LE(offset + 8),
+        numChannels: wavBuf.readUInt16LE(offset + 10),
+        sampleRate: wavBuf.readUInt32LE(offset + 12),
+        bitsPerSample: wavBuf.readUInt16LE(offset + 22),
+      };
+    } else if (id === 'data') {
+      dataStart = offset + 8;
+      dataSize = Math.min(size, wavBuf.length - dataStart);
+      break;
+    }
+    offset += 8 + size + (size % 2);
+  }
+
+  if (!fmt || dataStart < 0 || fmt.audioFormat !== 1 || fmt.bitsPerSample !== 16) {
+    return { buf: wavBuf, durationSec: 0 };
+  }
+
+  const bytesPerFrame = 2 * fmt.numChannels;
+  const totalFrames = Math.floor(dataSize / bytesPerFrame);
+  if (totalFrames <= 0) return { buf: wavBuf, durationSec: 0 };
+
+  let maxPeak = 0;
+  const peaks = new Int16Array(totalFrames);
+  for (let i = 0; i < totalFrames; i++) {
+    let p = 0;
+    for (let c = 0; c < fmt.numChannels; c++) {
+      const s = Math.abs(wavBuf.readInt16LE(dataStart + i * bytesPerFrame + c * 2));
+      if (s > p) p = s;
+    }
+    peaks[i] = p;
+    if (p > maxPeak) maxPeak = p;
+  }
+
+  const thresh = Math.max(120, Math.round(maxPeak * thresholdRatio));
+  let first = 0;
+  while (first < totalFrames && peaks[first] < thresh) first++;
+  let last = totalFrames - 1;
+  while (last > first && peaks[last] < thresh) last--;
+
+  const leadPad = Math.round(fmt.sampleRate * 0.02);
+  const tailPad = Math.round(fmt.sampleRate * (tailMs / 1000));
+  const trimStart = Math.max(0, first - leadPad);
+  const trimEnd = Math.min(totalFrames, last + 1 + tailPad);
+  const trimmedFrames = Math.max(1, trimEnd - trimStart);
+  const pcmData = Buffer.from(wavBuf.subarray(dataStart + trimStart * bytesPerFrame, dataStart + trimEnd * bytesPerFrame));
+
+  // Gentle 12ms fade-in & 28ms fade-out prevents edge clicks / pinching transients on playback & export
+  const fadeInFrames = Math.min(Math.floor(trimmedFrames * 0.25), Math.round(fmt.sampleRate * 0.012));
+  const fadeOutFrames = Math.min(Math.floor(trimmedFrames * 0.35), Math.round(fmt.sampleRate * 0.028));
+  for (let i = 0; i < fadeInFrames; i++) {
+    const g = i / Math.max(1, fadeInFrames);
+    for (let c = 0; c < fmt.numChannels; c++) {
+      const pos = i * bytesPerFrame + c * 2;
+      pcmData.writeInt16LE(Math.round(pcmData.readInt16LE(pos) * g), pos);
+    }
+  }
+  for (let i = 0; i < fadeOutFrames; i++) {
+    const g = i / Math.max(1, fadeOutFrames);
+    const frameIdx = trimmedFrames - 1 - i;
+    for (let c = 0; c < fmt.numChannels; c++) {
+      const pos = frameIdx * bytesPerFrame + c * 2;
+      pcmData.writeInt16LE(Math.round(pcmData.readInt16LE(pos) * g), pos);
+    }
+  }
+
+  const out = Buffer.alloc(44 + pcmData.length);
+  out.write('RIFF', 0);
+  out.writeUInt32LE(36 + pcmData.length, 4);
+  out.write('WAVE', 8);
+  out.write('fmt ', 12);
+  out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(fmt.numChannels, 22);
+  out.writeUInt32LE(fmt.sampleRate, 24);
+  out.writeUInt32LE(fmt.sampleRate * bytesPerFrame, 28);
+  out.writeUInt16LE(bytesPerFrame, 32);
+  out.writeUInt16LE(16, 34);
+  out.write('data', 36);
+  out.writeUInt32LE(pcmData.length, 40);
+  pcmData.copy(out, 44);
+
+  return { buf: out, durationSec: Number((trimmedFrames / fmt.sampleRate).toFixed(3)) };
+}
+
+// 3. Natural Voiceover Synthesis via Gemini 3.8 Flash Lite TTS (clean trimmed WAV output)
 app.post('/api/generate-voiceover', async (req, res) => {
   if (!requireApiKey(res)) return;
-  const { script, voice = 'Charon', style = 'Calm, restrained commercial narrator' } = req.body ?? {};
+  const { script, voice = 'Kore', style = 'Warm, clear, natural narrator — calm and unhurried' } = req.body ?? {};
   if (!script || typeof script !== 'string' || !script.trim()) {
     res.status(400).json({ error: 'Voiceover script text is required.' });
     return;
@@ -392,7 +490,7 @@ app.post('/api/generate-voiceover', async (req, res) => {
         speech_config: [
           {
             language: 'en-US',
-            voice: ['Charon', 'Kore', 'Puck', 'Fenrir', 'Zephyr'].includes(voice) ? voice : 'Charon',
+            voice: ['Charon', 'Kore', 'Puck', 'Fenrir', 'Zephyr'].includes(voice) ? voice : 'Kore',
           },
         ],
       },
@@ -405,9 +503,13 @@ app.post('/api/generate-voiceover', async (req, res) => {
       return;
     }
 
+    const rawBuf = Buffer.from(audio.data, 'base64');
+    const cleaned = cleanWavPcm(rawBuf);
+
     res.json({
       mimeType: audio.mime_type || 'audio/wav',
-      base64Audio: audio.data,
+      base64Audio: cleaned.buf.toString('base64'),
+      durationSec: cleaned.durationSec,
     });
   } catch (err) {
     handleGeminiError(err, res, 'Voiceover synthesis failed');

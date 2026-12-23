@@ -7,6 +7,7 @@ This repository is a clean, pre-built, zero-setup video generation ground and br
 1. **Keep the UI simple and untouched.**
    - Do **not** add headers, sidebars, settings drawers, chatbots, API key inputs, upload forms, logos, or promotional banners.
    - The app opens directly into the aspect-ratio-locked `VideoGround` (`src/components/VideoGround.tsx`).
+   - The base repo ships **completely empty** (zero sample videos, images, or audio) so users never confuse a demo with their own project.
    - When `project.scenes` is empty, it renders a clean matte frame (`Ready for video generation`).
    - When `project.scenes` is populated, the native browser-style video player controls (`Play/Pause`, `M:SS / M:SS`, seek bar, `Mute`, `Fullscreen`, and `⋮` 3-dots menu with **Download**, **Playback speed**, and **Loop**) appear automatically.
 
@@ -39,9 +40,10 @@ This repository is a clean, pre-built, zero-setup video generation ground and br
    - **9 Transitions:** `cut`, `cross-dissolve`, `dip-black`, `dip-white`, `slide-left`, `slide-right`, `slide-up`, `zoom-cut`, `iris-fade`
    - **5 Text Animations:** `fade-rise`, `pop-scale`, `slide-left`, `type-reveal`, `blur-in` (+ optional `eyebrow`, `urlLine`, and `brand.logoDataUrl`)
    - **Film Finishing (`settings.filmFinish`):** optional `grain`, `letterbox`, and `warmBloom`
-   - **8 Built-in Music Beds:** `minimal-pulse`, `warm-strings`, `ambient-slate`, `tension-bed`, `bright-synth`, `lo-fi-warm`, `cinematic-boom`, `corporate-lift`
-   - **9 Synced SFX Kinds:** `soft-tick`, `whoosh`, `low-impact`, `chime`, `shutter`, `riser`, `pop-click`, `bell-ping`, `bass-drop`
-   - **Offline MP4 Export:** **⋮ → Download** renders high-bitrate **H.264 `.mp4` + AAC audio** via **WebCodecs + `mp4-muxer`** and `OfflineAudioContext` mixdown (with automatic `MediaRecorder` fallback).
+   - **Audio Default (Speech-Only):** Voiceover narration is active by default (`voTrack.muted: false`), processed with an 80Hz high-pass, 11kHz soft low-pass, soft dynamics compressor, and micro de-click fade envelopes. `musicTrack` and `sfxTrack` default to **muted** (`sfxCues: []`) — only add music or SFX when the user explicitly requests them.
+   - **8 Optional Music Beds:** `minimal-pulse`, `warm-strings`, `ambient-slate`, `tension-bed`, `bright-synth`, `lo-fi-warm`, `cinematic-boom`, `corporate-lift`
+   - **9 Optional Synced SFX Kinds (softened envelopes):** `soft-tick`, `whoosh`, `low-impact`, `chime`, `shutter`, `riser`, `pop-click`, `bell-ping`, `bass-drop`
+   - **Offline MP4 Export:** **⋮ → Download** renders crisp **H.264 `.mp4` (`avc`, Main/High Level 4.2, 8.5 Mbps @ 1080p) + 192 kbps AAC-LC audio (`1024`-sample frames)** via **WebCodecs + `mp4-muxer`** with encoder queue backpressure and `OfflineAudioContext` mixdown (with automatic `MediaRecorder` fallback).
 
 6. **Backend-only workflow & verification.**
    - Save visual assets in `src/assets/images/` and optional TTS WAV narration clips in `src/assets/audio/` (via `POST /api/generate-voiceover`).

@@ -85,7 +85,7 @@ export function VideoGround({
   const activeRange = useMemo(() => findSceneAtTime(ranges, playheadSec), [ranges, playheadSec]);
   const hasScenes = project.scenes.length > 0 && totalDur > 0;
 
-  const scaleFactor = Math.min(1, 1280 / Math.max(targetW, targetH));
+  const scaleFactor = Math.min(1, 1920 / Math.max(targetW, targetH));
   const canvasW = Math.round(targetW * scaleFactor);
   const canvasH = Math.round(targetH * scaleFactor);
 
@@ -174,7 +174,16 @@ export function VideoGround({
         img.src = scene.mediaUrl;
       }
     });
-  }, [project.scenes, hasScenes]);
+    if (project.brand.logoDataUrl && !cache.images.has(project.brand.logoDataUrl)) {
+      const logoImg = new Image();
+      logoImg.crossOrigin = 'anonymous';
+      logoImg.onload = () => {
+        cache.images.set(project.brand.logoDataUrl!, logoImg);
+        setCacheVersion((v) => v + 1);
+      };
+      logoImg.src = project.brand.logoDataUrl;
+    }
+  }, [project.scenes, project.brand.logoDataUrl, hasScenes]);
 
   // Render active frame when populated.
   useEffect(() => {

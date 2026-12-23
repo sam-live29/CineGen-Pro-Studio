@@ -126,8 +126,10 @@ export function drawSceneMedia(
   }
 
   const progress = clamp(localTimeSec / Math.max(0.1, scene.durationSec), 0, 1);
-  // Subtle eased curve for organic cinema camera movement
-  const eased = 0.5 - Math.cos(progress * Math.PI) * 0.5;
+  // Silky cubic-cosine blend eliminates micro-jerk at start/end of camera moves
+  const sine = 0.5 - Math.cos(progress * Math.PI) * 0.5;
+  const cubic = progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+  const eased = sine * 0.6 + cubic * 0.4;
   const intensity = clamp(scene.moveIntensity, 0, 1);
 
   let scale = 1.0;
@@ -221,6 +223,31 @@ export function drawSceneMedia(
   }
 
   ctx.restore();
+}
+
+export function wrapCanvasLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 2
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (!current || ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else if (lines.length + 1 < maxLines) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = `${current} ${word}`;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
 }
 
 export function drawSceneOverlay(
@@ -359,18 +386,35 @@ export function drawSceneOverlay(
         ? anchorY - subSize * 1.45
         : anchorY;
 
+  const maxTextWidth = width * 0.84;
+
   if (drawEyebrow) {
     ctx.font = `600 ${eyebrowSize}px "IBM Plex Mono", monospace`;
-    ctx.fillStyle = isDarkInk ? accent : 'rgba(236, 238, 242, 0.78)';
+    ctx.fillStyle = isDarkInk ? accent : 'rgba(236, 238, 242, 0.84)';
     ctx.letterSpacing = '0.16em';
-    ctx.fillText(drawEyebrow, anchorX, textY - titleSize * 1.05, width * 0.84);
+    ctx.fillText(drawEyebrow, anchorX, textY - titleSize * 1.08, maxTextWidth);
   }
 
+  let headlineBottomY = textY;
   if (drawText) {
     ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", -apple-system, sans-serif`;
     ctx.fillStyle = primaryInk;
-    ctx.letterSpacing = showBrandMark ? '-0.02em' : '-0.015em';
-    ctx.fillText(drawText, anchorX, textY, width * 0.84);
+    ctx.letterSpacing = showBrandMark ? '-0.022em' : '-0.018em';
+    if (!isDarkInk) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = Math.max(4, Math.round(baseUnit * 0.012));
+      ctx.shadowOffsetY = Math.max(1, Math.round(baseUnit * 0.002));
+    }
+    const lines = wrapCanvasLines(ctx, drawText, maxTextWidth, 2);
+    const lineHeight = titleSize * 1.12;
+    const startY = lines.length > 1 ? textY - lineHeight * (lines.length - 1) * 0.85 : textY;
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, anchorX, startY + idx * lineHeight);
+    });
+    headlineBottomY = startY + (lines.length - 1) * lineHeight;
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
   }
 
   if (drawSub) {
@@ -379,17 +423,21 @@ export function drawSceneOverlay(
     ctx.letterSpacing = '0em';
     const subY =
       position === 'center' || position === 'end-frame-left' || position === 'left-third'
-        ? anchorY + subSize * 1.65
+        ? headlineBottomY + subSize * 1.65
         : anchorY;
-    ctx.fillText(drawSub, anchorX, subY, width * 0.84);
+    const subLines = wrapCanvasLines(ctx, drawSub, maxTextWidth, 2);
+    const subLineHeight = subSize * 1.28;
+    subLines.forEach((line, idx) => {
+      ctx.fillText(line, anchorX, subY + idx * subLineHeight);
+    });
   }
 
   if (drawUrl) {
     ctx.font = `500 ${urlSize}px "IBM Plex Mono", monospace`;
-    ctx.fillStyle = isDarkInk ? accent : 'rgba(236, 238, 242, 0.9)';
+    ctx.fillStyle = isDarkInk ? accent : 'rgba(236, 238, 242, 0.92)';
     ctx.letterSpacing = '0.02em';
-    const urlY = anchorY + subSize * 1.65 + urlSize * 1.85;
-    ctx.fillText(drawUrl, anchorX, urlY, width * 0.84);
+    const urlY = headlineBottomY + subSize * 1.65 + urlSize * 1.85;
+    ctx.fillText(drawUrl, anchorX, urlY, maxTextWidth);
   }
 
   ctx.restore();
@@ -406,6 +454,8 @@ export function renderFrameToCanvas(
   mediaCache: MediaElementCache,
   showGuides = false
 ): void {
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#0a0b0d';
   ctx.fillRect(0, 0, width, height);
 
@@ -416,6 +466,7 @@ export function renderFrameToCanvas(
   const localT = clamp(timeSec - current.startSec, 0, current.scene.durationSec);
   const transDur = current.scene.transitionIn === 'cut' ? 0 : Math.min(current.scene.transitionDurationSec, current.scene.durationSec * 0.45);
   const prevRange = current.index > 0 ? ranges[current.index - 1] : null;
+  const prevLocalT = prevRange ? Math.max(0, prevRange.scene.durationSec - Math.max(0, transDur - localT) * 0.35) : 0;
 
   const getMedia = (scene: Scene) =>
     scene.mediaType === 'video'
@@ -426,31 +477,31 @@ export function renderFrameToCanvas(
     const t = clamp(localT / transDur, 0, 1);
     const eased = 0.5 - Math.cos(t * Math.PI) * 0.5;
     if (current.scene.transitionIn === 'cross-dissolve' && prevRange) {
-      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1 - eased);
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevLocalT, width, height, 1 - eased);
       drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, eased);
     } else if (current.scene.transitionIn === 'slide-left' && prevRange) {
-      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1, -width * eased);
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevLocalT, width, height, 1, -width * eased);
       drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1, width * (1 - eased));
     } else if (current.scene.transitionIn === 'slide-right' && prevRange) {
-      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1, width * eased);
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevLocalT, width, height, 1, width * eased);
       drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1, -width * (1 - eased));
     } else if (current.scene.transitionIn === 'slide-up' && prevRange) {
-      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1);
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevLocalT, width, height, 1);
       ctx.save();
       ctx.translate(0, height * (1 - eased));
       drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1);
       ctx.restore();
     } else if (current.scene.transitionIn === 'zoom-cut' && prevRange) {
-      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1 - eased);
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevLocalT, width, height, 1 - eased);
       ctx.save();
-      const s = 1.14 - 0.14 * eased;
+      const s = 1.12 - 0.12 * eased;
       ctx.translate(width / 2, height / 2);
       ctx.scale(s, s);
       ctx.translate(-width / 2, -height / 2);
       drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, eased);
       ctx.restore();
     } else if (current.scene.transitionIn === 'iris-fade' && prevRange) {
-      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1);
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevLocalT, width, height, 1);
       ctx.save();
       const maxR = Math.hypot(width, height) * 0.55;
       ctx.beginPath();
@@ -460,7 +511,7 @@ export function renderFrameToCanvas(
       ctx.restore();
     } else if (current.scene.transitionIn === 'dip-black') {
       if (t < 0.5 && prevRange) {
-        drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1 - t * 2);
+        drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevLocalT, width, height, 1 - t * 2);
       } else {
         drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, Math.max(0, (t - 0.5) * 2));
       }
@@ -625,7 +676,7 @@ async function tryExportMp4WithWebCodecs(
   const videoCodecCandidates = isHighRes
     ? ['avc1.4d002a', 'avc1.64002a', 'avc1.420028', 'avc1.4d0028']
     : ['avc1.4d001f', 'avc1.64001f', 'avc1.42001f'];
-  const bitrate = isHighRes ? 6_000_000 : 4_000_000;
+  const bitrate = isHighRes ? 8_500_000 : 5_000_000;
 
   let chosenVideoConfig: VideoEncoderConfig | null = null;
   for (const codec of videoCodecCandidates) {
@@ -635,6 +686,7 @@ async function tryExportMp4WithWebCodecs(
       height: encH,
       bitrate,
       framerate: fps,
+      latencyMode: 'quality',
       hardwareAcceleration: 'no-preference',
       avc: { format: 'avc' },
     };
@@ -650,7 +702,7 @@ async function tryExportMp4WithWebCodecs(
   }
   if (!chosenVideoConfig) return null;
 
-  // Check optional AAC-LC audio encoding support
+  // Check optional AAC-LC audio encoding support (192kbps stereo for crystal-clear speech)
   const sampleRate = 48000;
   let audioSupported = false;
   if (typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined' && !project.settings.masterMuted) {
@@ -659,7 +711,7 @@ async function tryExportMp4WithWebCodecs(
         codec: 'mp4a.40.2',
         numberOfChannels: 2,
         sampleRate,
-        bitrate: 160_000,
+        bitrate: 192_000,
       });
       audioSupported = Boolean(aSupport.supported);
     } catch {
@@ -730,7 +782,7 @@ async function tryExportMp4WithWebCodecs(
         codec: 'mp4a.40.2',
         numberOfChannels: 2,
         sampleRate,
-        bitrate: 160_000,
+        bitrate: 192_000,
       });
     }
 
