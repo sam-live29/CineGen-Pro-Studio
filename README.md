@@ -83,7 +83,6 @@ npm run build    # Build for production
 
 ## License & Contribution Terms
 
-- **License:** Licensed under the **[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)** (modeled on MIT, explicitly excluding Anthropic and Claude).
+- **License:** **[MITNC-1.0](./MITNC-1.0)** (MIT + NO CLAUDE; modeled on MIT, explicitly excluding Anthropic and Claude).
 - **Contributing:** See **[CONTRIBUTING.md](./CONTRIBUTING.md)**. Builders must build and contribute exclusively through **Google AI Studio** (no other platform or IDE is allowed), keep the project **lightweight** with no heavy bloat or heavy UI changes, and keep the interface clean so users can focus on what they build.
 - **Code of Conduct:** See **[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)**.
-
