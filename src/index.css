@@ -3,18 +3,6 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  --color-studio-bg: #0e0f11;
-  --color-studio-panel: #15171a;
-  --color-studio-surface: #1c1f24;
-  --color-studio-hover: #23272e;
-  --color-studio-border: #272b32;
-  --color-studio-border-strong: #363c46;
-  --color-studio-text: #eceef2;
-  --color-studio-text-dim: #a3aab5;
-  --color-studio-muted: #707885;
-  --color-studio-accent: #d97724;
-  --color-studio-accent-hover: #e58835;
 }
 
 :root {
@@ -24,78 +12,53 @@
 html,
 body,
 #root {
+  width: 100%;
   height: 100%;
   margin: 0;
-  background-color: #0e0f11;
+  padding: 0;
+  overflow: hidden;
+  background-color: #07080a;
   color: #eceef2;
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision dark NLE scrollbars */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #30353f transparent;
-}
-
-*::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-  background-color: #30353f;
-  border-radius: 3px;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background-color: #434a57;
-}
-
-/* Studio range sliders */
+/* Minimal hairline playback scrub bar */
 input[type="range"].studio-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
-  background: #2b3038;
-  border-radius: 2px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.24);
+  border-radius: 1px;
   outline: none;
 }
 
 input[type="range"].studio-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 11px;
-  height: 11px;
-  border-radius: 2px;
-  background: #d9dEe6;
-  border: 1px solid #0e0f11;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: #eceef2;
   cursor: pointer;
 }
 
-input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-  background: #d97724;
-}
-
 input[type="range"].studio-slider::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
-  border-radius: 2px;
-  background: #d9dee6;
-  border: 1px solid #0e0f11;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: #eceef2;
+  border: 0;
   cursor: pointer;
 }
 
 input[type="range"].studio-slider:focus-visible {
-  outline: 1px solid #d97724;
-  outline-offset: 2px;
+  outline: 1px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {

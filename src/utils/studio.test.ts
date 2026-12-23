@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { ProductionProject, Scene } from '../types/studio';
 import {
   formatTimecode,
   computeSceneRanges,
@@ -17,9 +18,72 @@ import {
   duplicateScene,
   deleteScene,
   computeMusicGainAtTime,
+  buildScriptPacingEnvelope,
 } from './timelineOps';
 import { validateProduction } from './validation';
 import { createDefaultProject } from '../data/defaultProject';
+import { computeFittedStageRect, resolveStageAspect } from './stageFit';
+
+function createTestScene(id: string, title: string, durationSec: number, script: string, showBrandMark = false): Scene {
+  return {
+    id,
+    title,
+    durationSec,
+    mediaType: 'image',
+    mediaUrl: `https://example.com/${id}.jpg`,
+    cameraMove: 'static',
+    moveIntensity: 0.2,
+    framing: '35mm Medium',
+    lighting: 'Neutral key',
+    composition: 'Centered subject',
+    visualNotes: 'Test frame',
+    colorGrade: 'neutral-film',
+    transitionIn: 'cut',
+    transitionDurationSec: 0,
+    overlay: {
+      headline: showBrandMark ? 'TEST' : '',
+      subline: '',
+      position: 'bottom-left',
+      scale: 1,
+      showBrandMark,
+    },
+    voiceover: {
+      script,
+      delivery: 'Calm',
+      startOffsetSec: 0.4,
+      waveform: buildScriptPacingEnvelope(script, 32),
+      source: 'script-only',
+    },
+  };
+}
+
+function createFixtureProject(): ProductionProject {
+  const base = createDefaultProject();
+  return {
+    ...base,
+    name: 'Test Production',
+    brand: { ...base.brand, name: 'TEST', productLine: 'LINE' },
+    scenes: [
+      createTestScene('scene-01', 'Opening', 6, 'Every detail, measured carefully.'),
+      createTestScene('scene-02', 'Detail', 6, 'Built with precision.'),
+      createTestScene('scene-03', 'Hero', 6.5, 'Quiet form and function.'),
+      createTestScene('scene-04', 'Context', 5.5, 'Designed for daily use.'),
+      createTestScene('scene-05', 'End Frame', 6, 'Test line.', true),
+    ],
+  };
+}
+
+test('createDefaultProject returns a clean empty studio template', () => {
+  const blank = createDefaultProject();
+  assert.equal(blank.scenes.length, 0);
+  assert.equal(blank.sfxCues.length, 0);
+  assert.equal(blank.brand.name, '');
+  assert.equal(blank.brief.objective, '');
+  assert.equal(computeTotalDuration(blank.scenes), 0);
+
+  const issues = validateProduction(blank);
+  assert.ok(issues.some((i) => i.id === 'empty-project' && i.severity === 'error'));
+});
 
 test('formatTimecode formats exact SMPTE frames at 24fps and 30fps', () => {
   assert.equal(formatTimecode(0, 24), '00:00:00:00');
@@ -30,7 +94,7 @@ test('formatTimecode formats exact SMPTE frames at 24fps and 30fps', () => {
 });
 
 test('computeSceneRanges and findSceneAtTime map exact offsets', () => {
-  const project = createDefaultProject();
+  const project = createFixtureProject();
   const ranges = computeSceneRanges(project.scenes);
   assert.equal(ranges.length, 5);
   assert.equal(ranges[0].startSec, 0);
@@ -58,7 +122,7 @@ test('undo/redo history stack reverts and reapplies cleanly', () => {
 });
 
 test('updateSceneById preserves unrelated scenes and tracks', () => {
-  const original = createDefaultProject();
+  const original = createFixtureProject();
   const updated = resizeSceneDuration(original, 'scene-02', 8);
   assert.equal(updated.scenes[1].durationSec, 8);
   assert.equal(updated.scenes[0], original.scenes[0]);
@@ -72,7 +136,7 @@ test('updateSceneById preserves unrelated scenes and tracks', () => {
 });
 
 test('split, reorder, duplicate, and delete behave deterministically', () => {
-  const project = createDefaultProject();
+  const project = createFixtureProject();
   const reordered = reorderScenes(project, 0, 2);
   assert.equal(reordered.scenes[2].id, 'scene-01');
 
@@ -88,7 +152,7 @@ test('split, reorder, duplicate, and delete behave deterministically', () => {
 });
 
 test('evaluateVoiceoverFit detects comfortable vs overloaded narration', () => {
-  const project = createDefaultProject();
+  const project = createFixtureProject();
   const goodFit = evaluateVoiceoverFit(project.scenes[0]);
   assert.equal(goodFit.status, 'ok');
 
@@ -97,7 +161,8 @@ test('evaluateVoiceoverFit detects comfortable vs overloaded narration', () => {
     durationSec: 2,
     voiceover: {
       ...project.scenes[0].voiceover,
-      script: 'This sentence contains far too many words to speak clearly inside a two second cut without rushing the narrator unnaturally.',
+      script:
+        'This sentence contains far too many words to speak clearly inside a two second cut without rushing the narrator unnaturally.',
       actualDurationSec: undefined,
     },
   };
@@ -105,9 +170,9 @@ test('evaluateVoiceoverFit detects comfortable vs overloaded narration', () => {
 });
 
 test('music auto-ducking reduces bed level during active voiceover', () => {
-  const project = createDefaultProject();
-  const gainQuiet = computeMusicGainAtTime(project, 0.1); // during fade-in
-  const gainDuringVo = computeMusicGainAtTime(project, 2.0); // inside scene 1 VO
+  const project = createFixtureProject();
+  const gainQuiet = computeMusicGainAtTime(project, 0.1);
+  const gainDuringVo = computeMusicGainAtTime(project, 2.0);
   const gainNoDuck = computeMusicGainAtTime(
     { ...project, voTrack: { ...project.voTrack, duckingDb: 0 } },
     2.0
@@ -117,7 +182,7 @@ test('music auto-ducking reduces bed level during active voiceover', () => {
 });
 
 test('validateProduction catches broken assets, duration mismatch, clipping, and text overflow', () => {
-  const project = createDefaultProject();
+  const project = createFixtureProject();
   const baseline = validateProduction(project);
   assert.equal(baseline.filter((i) => i.severity === 'error').length, 0);
 
@@ -144,3 +209,53 @@ test('validateProduction catches broken assets, duration mismatch, clipping, and
   assert.ok(issues.some((i) => i.id === 'audio-clip' && i.severity === 'error'));
   assert.ok(issues.some((i) => i.id === 'text-scene-01' && i.severity === 'warning'));
 });
+
+test('computeFittedStageRect strictly preserves 16:9, 9:16, 1:1, and 4:5 across arbitrary viewports and iframes', () => {
+  const approxRatio = (w: number, h: number, expected: number) =>
+    assert.ok(Math.abs(w / h - expected) < 0.015, `expected ${expected}, got ${w / h} (${w}x${h})`);
+
+  // Desktop 1440x900 with 16:9 frame
+  const desk16 = computeFittedStageRect(1440, 900, 1920, 1080, 24);
+  assert.ok(desk16.width <= 1392 && desk16.height <= 852);
+  approxRatio(desk16.width, desk16.height, 16 / 9);
+
+  // Short wide custom iframe 1280x360 with 16:9 frame (height-constrained, no stretching)
+  const shortIframe = computeFittedStageRect(1280, 360, 1920, 1080, 12);
+  assert.equal(shortIframe.height, 336);
+  approxRatio(shortIframe.width, shortIframe.height, 16 / 9);
+  assert.ok(shortIframe.width < 1256);
+
+  // Desktop 1440x900 with vertical 9:16 frame
+  const desk916 = computeFittedStageRect(1440, 900, 1080, 1920, 24);
+  assert.equal(desk916.height, 852);
+  approxRatio(desk916.width, desk916.height, 9 / 16);
+
+  // Mobile 390x844 with 9:16 frame
+  const mob916 = computeFittedStageRect(390, 844, 1080, 1920, 12);
+  assert.equal(mob916.width, 366);
+  approxRatio(mob916.width, mob916.height, 9 / 16);
+
+  // Mobile 390x844 with 16:9 frame
+  const mob16 = computeFittedStageRect(390, 844, 1920, 1080, 12);
+  assert.equal(mob16.width, 366);
+  approxRatio(mob16.width, mob16.height, 16 / 9);
+
+  // 1:1 and 4:5 inside arbitrary container
+  const sq = computeFittedStageRect(640, 480, 1080, 1080, 16);
+  assert.equal(sq.width, sq.height);
+  const fourFive = computeFittedStageRect(640, 480, 1080, 1350, 16);
+  approxRatio(fourFive.width, fourFive.height, 4 / 5);
+
+  // Edge cases
+  assert.deepEqual(computeFittedStageRect(0, 0, 1920, 1080, 16), { width: 0, height: 0 });
+  assert.deepEqual(computeFittedStageRect(20, 20, 1920, 1080, 24), { width: 0, height: 0 });
+});
+
+test('resolveStageAspect honors valid query overrides and falls back safely', () => {
+  assert.equal(resolveStageAspect('16:9', ''), '16:9');
+  assert.equal(resolveStageAspect('16:9', '?aspect=9:16'), '9:16');
+  assert.equal(resolveStageAspect('16:9', '?aspect=1:1'), '1:1');
+  assert.equal(resolveStageAspect('16:9', '?aspect=4:5'), '4:5');
+  assert.equal(resolveStageAspect('16:9', '?aspect=invalid'), '16:9');
+});
+

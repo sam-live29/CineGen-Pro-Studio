@@ -1,7 +1,7 @@
 {
   "name": "production-studio",
-  "description": "Standalone audiovisual production editor with real-time preview, multi-track timeline, validation, and export.",
-  "license": "LicenseRef-MITNC-1.0",
+  "description": "Minimal, responsive, aspect-ratio-locked video generation ground ready for prompt-driven video workflows.",
+  "license": "MIT",
   "private": true,
   "version": "1.0.0",
   "type": "module",
