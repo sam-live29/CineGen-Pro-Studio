@@ -1,7 +1,7 @@
 {
   "name": "production-studio",
   "description": "Minimal, responsive, aspect-ratio-locked video generation ground ready for prompt-driven video workflows.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "version": "1.0.0",
   "type": "module",

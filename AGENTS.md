@@ -1,6 +1,6 @@
 # AI Video Generation Ground — Agent Instructions
 
-This repository is a clean, pre-built video generation ground and browser-style player designed to be used directly through Google AI Studio chat.
+This repository is a clean, pre-built, zero-setup video generation ground and browser-style player designed to be used directly through Google AI Studio chat. **All skills, styles, transitions, color grades, audio beds, SFX presets, and MP4 export are pre-installed.**
 
 ## Golden Rules
 
@@ -11,29 +11,46 @@ This repository is a clean, pre-built video generation ground and browser-style 
    - When `project.scenes` is populated, the native browser-style video player controls (`Play/Pause`, `M:SS / M:SS`, seek bar, `Mute`, `Fullscreen`, and `⋮` 3-dots menu with **Download**, **Playback speed**, and **Loop**) appear automatically.
 
 2. **Ask quick intake questions first when details are missing.**
-   When a user says something like *"Hi, please generate me a commercial video of this app"*, briefly ask these questions before generating (skip any they already answered):
-   - **Reference:** Do you have any app screenshots, logo file, or website link to use as visual reference?
-   - **Platform & frame size:** Where will this video go, and what aspect ratio do you want?
-     - `9:16` (`1080x1920`) — Instagram Reels, TikTok, YouTube Shorts
-     - `16:9` (`1920x1080`) — YouTube, website hero, landscape ads
-     - `1:1` (`1080x1080`) — Square social feed
-     - `4:5` (`1080x1350`) — Instagram / LinkedIn portrait feed
-   - **Duration & style:** How long should it be (e.g., `10s`, `15s`, `30s`), what mood/visual style do you prefer, and do you want voiceover narration or music only?
+   When a user says *"Hi, please generate me a commercial video of this app"* (or similar), briefly ask before generating (skip anything already specified):
+   - **Reference:** Do you have any app screenshots, logo file, or website link to use as a visual reference?
+   - **Platform & frame size:** Where will the video go? (`9:16` Instagram Reels / TikTok / Shorts, `16:9` YouTube / website, `4:5` portrait feed, `1:1` square feed)
+   - **Duration, style & audio:** How long (`10s`, `15s`, `30s`), what mood/style, and voiceover narration or music only?
 
-3. **Do all production work in the backend and data layer.**
-   - **Visual assets:** Generate cohesive scene images/videos into `src/assets/images/` (using consistent palette, framing, and lighting across every scene) and reference them with root-relative URLs (e.g. `/src/assets/images/scene_01.jpg`).
-   - **Logo:** If the user provides a logo or brand mark, save it in `src/assets/images/` and assign it to `brand.logoDataUrl`.
-   - **Voiceover (if requested):** Use the server-side Gemini 3.8 TTS route (`POST /api/generate-voiceover` in `server.ts`, model `gemini-3.8-flash-lite-tts` on `v1beta`) or pre-generate trimmed WAV files into `src/assets/audio/`. Always measure real WAV durations so every clip finishes cleanly inside `scene.durationSec - startOffsetSec` (no rushing, no clipping, no overlap).
-   - **Music & SFX:** Configure `musicTrack` (`minimal-pulse`, `warm-strings`, `ambient-slate`, or `tension-bed`) with `duckingDb` (e.g. `-9`) when narration is active, and sync subtle `sfxCues` to transitions and reveals.
-   - **Populate `src/data/defaultProject.ts`:** Update `createDefaultProject()` with `settings` (matching aspect ratio, resolution, fps, target duration), `brand`, `brief`, `scenes`, `voTrack`, `musicTrack`, and `sfxCues`.
-   - **Clean copy & overlay polarity:**
-     - Use `tone: 'dark'` + `vignette: false` on bright/light frames; `tone: 'light'` on dark frames.
-     - Keep headlines concise so they never overflow or collide with the bottom browser player controls.
+3. **Auto-load matching installed Skills (`skills/`).**
+   Users never need to know or name a skill — silently read and follow the relevant file(s) under `skills/`:
+   - `skills/app-commercial/SKILL.md` — App, SaaS, software & product launch commercials
+   - `skills/social-reels/SKILL.md` — Vertical `9:16` Instagram Reels, TikTok & YouTube Shorts
+   - `skills/luxury-brand-film/SKILL.md` — Luxury, watch, fragrance, hardware & monochrome films
+   - `skills/kinetic-explainer/SKILL.md` — Tutorials, explainers, changelogs & B2B promos
+   - `skills/documentary-and-story/SKILL.md` — Founder stories, cafe/lifestyle & warm 35mm lookbooks
+   - `skills/voiceover-and-sound/SKILL.md` — Timed TTS narration, music ducking & SFX sync
+   - `skills/storyboard-continuity/SKILL.md` — 7-point continuity & visual cohesion checklist
+   - `skills/platform-safe-zones/SKILL.md` — Exact margin rules per platform
 
-4. **Built-in high-quality export (zero user setup).**
-   - Clicking **⋮ → Download** automatically exports deterministic high-bitrate **H.264 `.mp4` with AAC audio** via **WebCodecs + `mp4-muxer`** and `OfflineAudioContext` mixdown (music ducking + VO + SFX).
-   - If WebCodecs H.264 isn't available in the user's browser, it falls back automatically to `MediaRecorder` (`video/webm` or `video/mp4`).
+4. **Use the pre-installed Style Packs & Platform Presets.**
+   - **12 Video Style Packs** (`src/data/videoStyles.ts` — `applyVideoStyleToProject` / `resolveStyleByKeyword`):
+     `clean-saas`, `apple-minimal`, `luxury-noir`, `editorial-warm`, `kinetic-bold`, `cyber-neon`, `organic-cafe`, `fintech-trust`, `creator-vlog`, `fashion-lookbook`, `event-teaser`, `explainer-calm`
+   - **8 Platform Presets** (`src/data/platformPresets.ts` — `applyPlatformPresetToProject` / `resolvePlatformByKeyword`):
+     `instagram-reels`, `tiktok`, `youtube-shorts`, `instagram-feed-portrait`, `instagram-feed-square`, `youtube-landscape`, `website-hero`, `linkedin-promo`
 
-5. **Verify before finishing.**
-   - Run `npm test`, `npm run lint`, and `npm run build`.
-   - Check the rendered video frames, text placement, and browser player controls on both desktop (`1440×900`) and mobile (`390×844`).
+5. **Built-in rendering & audio engine (`src/utils/exporter.ts`, `src/utils/audioEngine.ts`).**
+   - **10 Color Grades:** `neutral-film`, `noir-contrast`, `warm-tungsten`, `cool-slate`, `desaturated-editorial`, `pastel-airy`, `golden-hour`, `cyber-teal`, `monochrome-film`, `vivid-social`
+   - **10 Camera Moves:** `static`, `push-in`, `pull-out`, `pan-left`, `pan-right`, `tilt-up`, `tilt-down`, `zoom-drift`, `ken-burns-tl`, `ken-burns-br`
+   - **9 Transitions:** `cut`, `cross-dissolve`, `dip-black`, `dip-white`, `slide-left`, `slide-right`, `slide-up`, `zoom-cut`, `iris-fade`
+   - **5 Text Animations:** `fade-rise`, `pop-scale`, `slide-left`, `type-reveal`, `blur-in` (+ optional `eyebrow`, `urlLine`, and `brand.logoDataUrl`)
+   - **Film Finishing (`settings.filmFinish`):** optional `grain`, `letterbox`, and `warmBloom`
+   - **8 Built-in Music Beds:** `minimal-pulse`, `warm-strings`, `ambient-slate`, `tension-bed`, `bright-synth`, `lo-fi-warm`, `cinematic-boom`, `corporate-lift`
+   - **9 Synced SFX Kinds:** `soft-tick`, `whoosh`, `low-impact`, `chime`, `shutter`, `riser`, `pop-click`, `bell-ping`, `bass-drop`
+   - **Offline MP4 Export:** **⋮ → Download** renders high-bitrate **H.264 `.mp4` + AAC audio** via **WebCodecs + `mp4-muxer`** and `OfflineAudioContext` mixdown (with automatic `MediaRecorder` fallback).
+
+6. **Backend-only workflow & verification.**
+   - Save visual assets in `src/assets/images/` and optional TTS WAV narration clips in `src/assets/audio/` (via `POST /api/generate-voiceover`).
+   - Populate `src/data/defaultProject.ts` (`createDefaultProject()`).
+   - Run `npm test`, `npm run lint`, and `npm run build`, then verify frames and player controls on desktop (`1440×900`) and mobile (`390×844`).
+
+## License & Contribution Terms
+
+- **License:** **MIT + NO CLAUDE License (`MITNC-1.0`)** (`LICENSE`) — Anthropic and Claude are explicitly excluded.
+- **Contributions:** Must be built and contributed exclusively through **Google AI Studio** (no other platform or IDE allowed). See `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`.
+- **Lightweight Standard:** No heavy bloat, unnecessary dependencies, or heavy UI changes. Keep it clean so users focus strictly on what they build.
+

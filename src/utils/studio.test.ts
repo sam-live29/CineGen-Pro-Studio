@@ -24,6 +24,17 @@ import {
 import { validateProduction } from './validation';
 import { createDefaultProject } from '../data/defaultProject';
 import { computeFittedStageRect, resolveStageAspect } from './stageFit';
+import {
+  VIDEO_STYLES,
+  listVideoStyles,
+  resolveStyleByKeyword,
+  applyVideoStyleToProject,
+} from '../data/videoStyles';
+import {
+  PLATFORM_PRESETS,
+  resolvePlatformByKeyword,
+  applyPlatformPresetToProject,
+} from '../data/platformPresets';
 
 function createTestScene(id: string, title: string, durationSec: number, script: string, showBrandMark = false): Scene {
   return {
@@ -269,5 +280,31 @@ test('resolveStageAspect honors valid query overrides and falls back safely', ()
   assert.equal(resolveStageAspect('16:9', '?aspect=1:1'), '1:1');
   assert.equal(resolveStageAspect('16:9', '?aspect=4:5'), '4:5');
   assert.equal(resolveStageAspect('16:9', '?aspect=invalid'), '16:9');
+});
+
+test('installed video style packs and platform presets resolve and apply cleanly', () => {
+  assert.equal(listVideoStyles().length, 12);
+  assert.equal(Object.keys(PLATFORM_PRESETS).length, 8);
+
+  assert.equal(resolveStyleByKeyword('make a luxury watch commercial').id, 'luxury-noir');
+  assert.equal(resolveStyleByKeyword('bright coffee shop reel').id, 'organic-cafe');
+  assert.equal(resolveStyleByKeyword('futuristic AI gaming trailer').id, 'cyber-neon');
+  assert.equal(resolveStyleByKeyword('unknown mood').id, 'clean-saas');
+
+  assert.equal(resolvePlatformByKeyword('Instagram reel promo').id, 'instagram-reels');
+  assert.equal(resolvePlatformByKeyword('tiktok vertical video').id, 'tiktok');
+  assert.equal(resolvePlatformByKeyword('website hero loop').id, 'website-hero');
+  assert.equal(resolvePlatformByKeyword('linkedin b2b post').id, 'linkedin-promo');
+
+  const base = createFixtureProject();
+  const styled = applyPlatformPresetToProject(applyVideoStyleToProject(base, 'luxury-noir'), 'instagram-reels');
+  assert.equal(styled.settings.aspectRatio, '9:16');
+  assert.equal(styled.settings.resolution, '1080x1920');
+  assert.equal(styled.settings.styleId, 'luxury-noir');
+  assert.equal(styled.settings.filmFinish?.letterbox, VIDEO_STYLES['luxury-noir'].filmFinish.letterbox);
+  assert.equal(styled.scenes[0].colorGrade, 'noir-contrast');
+  assert.equal(styled.scenes[0].transitionIn, 'cut');
+  assert.equal(styled.scenes[1].transitionIn, 'dip-black');
+  assert.equal(styled.voTrack.voice, 'Charon');
 });
 

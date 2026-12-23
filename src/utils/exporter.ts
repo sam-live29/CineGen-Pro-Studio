@@ -73,6 +73,16 @@ export function getGradeFilter(grade: ColorGrade): string {
       return 'contrast(1.08) brightness(0.96) saturate(0.86) hue-rotate(-6deg)';
     case 'desaturated-editorial':
       return 'contrast(1.04) brightness(0.99) saturate(0.62)';
+    case 'pastel-airy':
+      return 'contrast(0.98) brightness(1.04) saturate(0.88)';
+    case 'golden-hour':
+      return 'contrast(1.05) brightness(1.02) sepia(0.18) saturate(1.18)';
+    case 'cyber-teal':
+      return 'contrast(1.14) brightness(0.95) saturate(1.22) hue-rotate(-14deg)';
+    case 'monochrome-film':
+      return 'grayscale(1) contrast(1.18) brightness(0.97)';
+    case 'vivid-social':
+      return 'contrast(1.1) brightness(1.02) saturate(1.24)';
     case 'neutral-film':
     default:
       return 'contrast(1.04) brightness(0.98) saturate(0.96)';
@@ -147,6 +157,21 @@ export function drawSceneMedia(
       scale = 1 + 0.12 * intensity;
       panY = (eased - 0.5) * 0.06 * intensity;
       break;
+    case 'zoom-drift':
+      scale = 1 + 0.16 * intensity * eased;
+      panX = (eased - 0.5) * 0.035 * intensity;
+      panY = (0.5 - eased) * 0.02 * intensity;
+      break;
+    case 'ken-burns-tl':
+      scale = 1 + 0.15 * intensity * eased;
+      panX = (0.5 - eased) * 0.045 * intensity;
+      panY = (0.5 - eased) * 0.035 * intensity;
+      break;
+    case 'ken-burns-br':
+      scale = 1 + 0.15 * intensity * (1 - eased);
+      panX = (eased - 0.5) * 0.045 * intensity;
+      panY = (eased - 0.5) * 0.035 * intensity;
+      break;
     case 'static':
     default:
       scale = 1.0;
@@ -203,8 +228,8 @@ export function drawSceneOverlay(
   height: number,
   brandLogoEl: HTMLImageElement | null = null
 ): void {
-  const { headline, subline, urlLine, position, scale, showBrandMark, tone } = scene.overlay;
-  if (!headline.trim() && !subline.trim() && !(urlLine && urlLine.trim()) && !showBrandMark) return;
+  const { headline, subline, eyebrow, urlLine, position, scale, showBrandMark, tone, animation = 'fade-rise' } = scene.overlay;
+  if (!headline.trim() && !subline.trim() && !(eyebrow && eyebrow.trim()) && !(urlLine && urlLine.trim()) && !showBrandMark) return;
 
   const isHardOpen = scene.transitionIn === 'cut';
   const fadeIn = isHardOpen ? 1 : clamp(localTimeSec / 0.35, 0, 1);
@@ -213,18 +238,24 @@ export function drawSceneOverlay(
   if (opacity <= 0.01) return;
 
   const isDarkInk = tone === 'dark';
-  const riseProgress = isHardOpen ? 1 : clamp(localTimeSec / 0.45, 0, 1);
-  const riseEased = 1 - Math.pow(1 - riseProgress, 3);
+  const animProgress = isHardOpen ? 1 : clamp(localTimeSec / 0.48, 0, 1);
+  const animEased = 1 - Math.pow(1 - animProgress, 3);
   const baseUnit = Math.min(width, height);
-  const riseOffset = (1 - riseEased) * baseUnit * 0.025;
+  const riseOffset = animation === 'fade-rise' ? (1 - animEased) * baseUnit * 0.028 : 0;
+  const slideOffsetX = animation === 'slide-left' ? (1 - animEased) * baseUnit * 0.045 : 0;
+  const popScale = animation === 'pop-scale' ? 0.9 + 0.1 * animEased : 1;
 
   const padX = Math.round(width * 0.075);
   const titleSize = Math.round(baseUnit * (showBrandMark ? 0.08 : 0.056) * clamp(scale, 0.7, 1.4));
   const subSize = Math.round(baseUnit * (showBrandMark ? 0.036 : 0.024) * clamp(scale, 0.7, 1.4));
+  const eyebrowSize = Math.round(baseUnit * 0.017 * clamp(scale, 0.7, 1.4));
   const urlSize = Math.round(baseUnit * 0.027 * clamp(scale, 0.7, 1.4));
 
   ctx.save();
   ctx.globalAlpha = opacity;
+  if (animation === 'blur-in' && animProgress < 1) {
+    ctx.filter = `blur(${((1 - animEased) * 6).toFixed(1)}px)`;
+  }
 
   // Measured contrast scrim matched to light or dark frame tone
   if (position === 'end-frame-left') {
@@ -278,10 +309,27 @@ export function drawSceneOverlay(
 
   const drawText = headline.trim() || (showBrandMark ? project.brand.name : '');
   const drawSub = subline.trim() || (showBrandMark ? project.brand.productLine : '');
+  const drawEyebrow = eyebrow?.trim().toUpperCase() || '';
   const drawUrl = urlLine?.trim() || '';
   const accent = project.brand.accentHex || '#2563eb';
   const primaryInk = isDarkInk ? '#0f172a' : '#eceef2';
   const secondaryInk = isDarkInk ? '#475569' : 'rgba(236, 238, 242, 0.8)';
+
+  // Apply pop-scale, slide-left, or clipped type-reveal animation cleanly around anchor
+  ctx.save();
+  if (popScale !== 1) {
+    ctx.translate(anchorX, anchorY);
+    ctx.scale(popScale, popScale);
+    ctx.translate(-anchorX, -anchorY);
+  }
+  if (slideOffsetX !== 0) {
+    ctx.translate(slideOffsetX, 0);
+  }
+  if (animation === 'type-reveal' && animProgress < 1) {
+    ctx.beginPath();
+    ctx.rect(0, 0, width * animEased, height);
+    ctx.clip();
+  }
 
   // Optional brand logo image (or clean geometric accent bar when no logo asset is supplied)
   if (showBrandMark && brandLogoEl && brandLogoEl.naturalWidth > 0 && brandLogoEl.naturalHeight > 0) {
@@ -300,16 +348,24 @@ export function drawSceneOverlay(
     ctx.fillRect(ruleX, ruleY, ruleW, Math.max(2, Math.round(baseUnit * 0.004)));
   }
 
+  const textY =
+    position === 'center' || position === 'end-frame-left' || position === 'left-third'
+      ? anchorY
+      : drawSub
+        ? anchorY - subSize * 1.45
+        : anchorY;
+
+  if (drawEyebrow) {
+    ctx.font = `600 ${eyebrowSize}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = isDarkInk ? accent : 'rgba(236, 238, 242, 0.78)';
+    ctx.letterSpacing = '0.16em';
+    ctx.fillText(drawEyebrow, anchorX, textY - titleSize * 1.05, width * 0.84);
+  }
+
   if (drawText) {
     ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", -apple-system, sans-serif`;
     ctx.fillStyle = primaryInk;
     ctx.letterSpacing = showBrandMark ? '-0.02em' : '-0.015em';
-    const textY =
-      position === 'center' || position === 'end-frame-left' || position === 'left-third'
-        ? anchorY
-        : drawSub
-          ? anchorY - subSize * 1.45
-          : anchorY;
     ctx.fillText(drawText, anchorX, textY, width * 0.84);
   }
 
@@ -332,6 +388,8 @@ export function drawSceneOverlay(
     ctx.fillText(drawUrl, anchorX, urlY, width * 0.84);
   }
 
+  ctx.restore();
+  ctx.filter = 'none';
   ctx.restore();
 }
 
@@ -369,6 +427,33 @@ export function renderFrameToCanvas(
     } else if (current.scene.transitionIn === 'slide-left' && prevRange) {
       drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1, -width * eased);
       drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1, width * (1 - eased));
+    } else if (current.scene.transitionIn === 'slide-right' && prevRange) {
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1, width * eased);
+      drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1, -width * (1 - eased));
+    } else if (current.scene.transitionIn === 'slide-up' && prevRange) {
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1);
+      ctx.save();
+      ctx.translate(0, height * (1 - eased));
+      drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1);
+      ctx.restore();
+    } else if (current.scene.transitionIn === 'zoom-cut' && prevRange) {
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1 - eased);
+      ctx.save();
+      const s = 1.14 - 0.14 * eased;
+      ctx.translate(width / 2, height / 2);
+      ctx.scale(s, s);
+      ctx.translate(-width / 2, -height / 2);
+      drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, eased);
+      ctx.restore();
+    } else if (current.scene.transitionIn === 'iris-fade' && prevRange) {
+      drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1);
+      ctx.save();
+      const maxR = Math.hypot(width, height) * 0.55;
+      ctx.beginPath();
+      ctx.arc(width / 2, height / 2, Math.max(1, maxR * eased), 0, Math.PI * 2);
+      ctx.clip();
+      drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1);
+      ctx.restore();
     } else if (current.scene.transitionIn === 'dip-black') {
       if (t < 0.5 && prevRange) {
         drawSceneMedia(ctx, prevRange.scene, getMedia(prevRange.scene), prevRange.scene.durationSec, width, height, 1 - t * 2);
@@ -384,6 +469,37 @@ export function renderFrameToCanvas(
     }
   } else {
     drawSceneMedia(ctx, current.scene, getMedia(current.scene), localT, width, height, 1);
+  }
+
+  // Optional subtle cinematic finishing passes defined by style pack
+  const finish = project.settings.filmFinish;
+  if (finish?.warmBloom && finish.warmBloom > 0) {
+    const bloom = ctx.createRadialGradient(width * 0.72, height * 0.22, 0, width * 0.72, height * 0.22, Math.max(width, height) * 0.65);
+    bloom.addColorStop(0, `rgba(255, 218, 165, ${clamp(finish.warmBloom, 0, 0.3)})`);
+    bloom.addColorStop(1, 'rgba(255, 218, 165, 0)');
+    ctx.fillStyle = bloom;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  if (finish?.grain && finish.grain > 0) {
+    const alpha = clamp(finish.grain, 0, 0.35);
+    const frameSeed = Math.floor(timeSec * project.settings.frameRate);
+    ctx.save();
+    ctx.fillStyle = `rgba(255,255,255,${(alpha * 0.28).toFixed(3)})`;
+    const dots = Math.min(260, Math.round((width * height) / 4800));
+    for (let i = 0; i < dots; i++) {
+      const rx = ((Math.sin(i * 12.9898 + frameSeed * 78.233) * 43758.5453) % 1 + 1) % 1;
+      const ry = ((Math.sin(i * 93.9898 + frameSeed * 19.131) * 28461.1234) % 1 + 1) % 1;
+      ctx.fillRect(rx * width, ry * height, 1.5, 1.5);
+    }
+    ctx.restore();
+  }
+
+  if (finish?.letterbox && finish.letterbox > 0) {
+    const barH = Math.round(height * clamp(finish.letterbox, 0.04, 0.14));
+    ctx.fillStyle = '#050506';
+    ctx.fillRect(0, 0, width, barH);
+    ctx.fillRect(0, height - barH, width, barH);
   }
 
   const brandLogoEl = project.brand.logoDataUrl

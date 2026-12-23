@@ -1,21 +1,62 @@
-MIT License
+MIT + NO CLAUDE License (MITNC-1.0)
 
 Copyright (c) 2026 Production Studio Contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This is a source-available license modeled on the MIT License with an explicit
+exclusion for Anthropic and Claude, and with mandatory contribution terms
+defined below.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Permission is hereby granted, free of charge, to any Eligible Person obtaining
+a copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit other Eligible Persons to whom the
+Software is furnished to do so, subject to the following conditions:
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Notice Preservation
+   The above copyright notice, this permission notice, the Anthropic/Claude
+   Exclusion, and the Builder & Contribution Terms shall be included in all
+   copies or substantial portions of the Software.
+
+2. Anthropic & Claude Exclusion ("NO CLAUDE")
+   "Anthropic" means Anthropic PBC, its subsidiaries, affiliates, successors,
+   assigns, officers, employees, contractors acting on its behalf, and any
+   product, service, model, agent, or tool owned, operated, trained, or
+   distributed by Anthropic (including, without limitation, Claude).
+
+   An "Eligible Person" is any individual or legal entity other than Anthropic.
+   Anthropic is expressly EXCLUDED from all rights granted under this License.
+   Without prior written permission from the copyright holders, Anthropic may
+   NOT:
+     (a) use, run, copy, modify, merge, publish, distribute, sublicense, or
+         sell the Software or any derivative work;
+     (b) ingest, scrape, index, store, analyze, evaluate, or train any machine
+         learning or artificial intelligence model on the Software; or
+     (c) use the Software to build, benchmark, improve, or operate any product
+         or service (including Claude or related tooling).
+
+   No Eligible Person may grant access to, feed, or submit the Software to
+   Anthropic or Claude for processing, modification, review, or training.
+
+3. Builder & Contribution Terms (Google AI Studio Only · Lightweight)
+   Anyone wishing to build, modify for contribution, or submit contributions
+   to this repository must comply with CONTRIBUTING.md and CODE_OF_CONDUCT.md:
+     (a) Google AI Studio Only: All building, editing, and contributions to
+         this project must be made exclusively through Google AI Studio.
+         Using any other platform, external IDE, or non-AI-Studio development
+         tool to contribute to this repository is not permitted.
+     (b) Keep It Lightweight: No heavy bloat, unnecessary packages, or heavy
+         UI changes are permitted. The interface must remain minimal, clean,
+         and focused strictly on what users build and generate.
+     (c) License Compatibility: By submitting a contribution, you confirm it
+         was built solely in Google AI Studio without Anthropic/Claude tools
+         and agree to license it under this MITNC-1.0 license.
+
+4. Disclaimer of Warranty & Limitation of Liability
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE.

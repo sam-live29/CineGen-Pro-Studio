@@ -9,21 +9,40 @@ export type CameraMove =
   | 'pan-left'
   | 'pan-right'
   | 'tilt-up'
-  | 'tilt-down';
+  | 'tilt-down'
+  | 'zoom-drift'
+  | 'ken-burns-tl'
+  | 'ken-burns-br';
 
 export type TransitionType =
   | 'cut'
   | 'cross-dissolve'
   | 'dip-black'
   | 'dip-white'
-  | 'slide-left';
+  | 'slide-left'
+  | 'slide-right'
+  | 'slide-up'
+  | 'zoom-cut'
+  | 'iris-fade';
 
 export type ColorGrade =
   | 'neutral-film'
   | 'noir-contrast'
   | 'warm-tungsten'
   | 'cool-slate'
-  | 'desaturated-editorial';
+  | 'desaturated-editorial'
+  | 'pastel-airy'
+  | 'golden-hour'
+  | 'cyber-teal'
+  | 'monochrome-film'
+  | 'vivid-social';
+
+export type TextAnimation =
+  | 'fade-rise'
+  | 'pop-scale'
+  | 'slide-left'
+  | 'type-reveal'
+  | 'blur-in';
 
 export type OverlayPosition =
   | 'bottom-left'
@@ -34,19 +53,70 @@ export type OverlayPosition =
 
 export type VoiceOption = 'Charon' | 'Kore' | 'Puck' | 'Fenrir' | 'Zephyr';
 
-export type MusicPreset = 'minimal-pulse' | 'warm-strings' | 'ambient-slate' | 'tension-bed' | 'custom';
+export type MusicPreset =
+  | 'minimal-pulse'
+  | 'warm-strings'
+  | 'ambient-slate'
+  | 'tension-bed'
+  | 'bright-synth'
+  | 'lo-fi-warm'
+  | 'cinematic-boom'
+  | 'corporate-lift'
+  | 'custom';
 
-export type SfxKind = 'soft-tick' | 'whoosh' | 'low-impact' | 'chime' | 'shutter' | 'custom';
+export type SfxKind =
+  | 'soft-tick'
+  | 'whoosh'
+  | 'low-impact'
+  | 'chime'
+  | 'shutter'
+  | 'riser'
+  | 'pop-click'
+  | 'bell-ping'
+  | 'bass-drop'
+  | 'custom';
+
+export interface FilmFinish {
+  grain?: number; // 0.0 - 0.35 subtle organic film grain
+  letterbox?: number; // 0 = off, 0.08 - 0.14 cinematic matte bar ratio per edge
+  warmBloom?: number; // 0.0 - 0.3 subtle sunlit highlight warmth
+}
+
+export type VideoStyleId =
+  | 'clean-saas'
+  | 'apple-minimal'
+  | 'luxury-noir'
+  | 'editorial-warm'
+  | 'kinetic-bold'
+  | 'cyber-neon'
+  | 'organic-cafe'
+  | 'fintech-trust'
+  | 'creator-vlog'
+  | 'fashion-lookbook'
+  | 'event-teaser'
+  | 'explainer-calm';
+
+export type PlatformPresetId =
+  | 'instagram-reels'
+  | 'tiktok'
+  | 'youtube-shorts'
+  | 'instagram-feed-portrait'
+  | 'instagram-feed-square'
+  | 'youtube-landscape'
+  | 'website-hero'
+  | 'linkedin-promo';
 
 export interface SceneOverlay {
   headline: string;
   subline: string;
+  eyebrow?: string;
   urlLine?: string;
   position: OverlayPosition;
   scale: number; // 0.7 - 1.4
   showBrandMark: boolean;
   tone?: 'light' | 'dark'; // 'light' = white ink on dark frame, 'dark' = dark ink on clean light frame
   vignette?: boolean;
+  animation?: TextAnimation;
 }
 
 export interface SceneVoiceover {
@@ -149,6 +219,9 @@ export interface ProductionSettings {
   targetDurationSec: number;
   masterGainDb: number;
   masterMuted: boolean;
+  styleId?: VideoStyleId;
+  platformId?: PlatformPresetId;
+  filmFinish?: FilmFinish;
 }
 
 export interface ProductionProject {

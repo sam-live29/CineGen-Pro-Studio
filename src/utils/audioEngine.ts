@@ -48,24 +48,51 @@ export async function renderMusicPresetBuffer(
   // Low-pass master filter for warm non-harsh commercial mix
   const masterFilter = offline.createBiquadFilter();
   masterFilter.type = 'lowpass';
-  masterFilter.frequency.value = preset === 'tension-bed' ? 900 : preset === 'warm-strings' ? 1800 : 1350;
+  masterFilter.frequency.value =
+    preset === 'tension-bed'
+      ? 900
+      : preset === 'warm-strings'
+        ? 1800
+        : preset === 'bright-synth'
+          ? 2800
+          : preset === 'lo-fi-warm'
+            ? 1100
+            : preset === 'cinematic-boom'
+              ? 1250
+              : preset === 'corporate-lift'
+                ? 2200
+                : 1350;
   masterFilter.connect(offline.destination);
 
-  // Subtle ambient drone pad chords (D minor 9 -> Bb maj7 -> G minor 7 -> A sus4)
+  // Tailored chord voicings by mood
   const chords =
-    preset === 'warm-strings'
+    preset === 'warm-strings' || preset === 'corporate-lift'
       ? [
           [146.83, 220.0, 261.63, 329.63],
           [116.54, 174.61, 220.0, 293.66],
           [98.0, 146.83, 196.0, 261.63],
           [110.0, 164.81, 220.0, 293.66],
         ]
-      : [
-          [73.42, 146.83, 220.0],
-          [58.27, 116.54, 174.61],
-          [65.41, 130.81, 196.0],
-          [55.0, 110.0, 164.81],
-        ];
+      : preset === 'bright-synth'
+        ? [
+            [130.81, 196.0, 246.94, 329.63],
+            [146.83, 220.0, 261.63, 329.63],
+            [164.81, 246.94, 293.66, 392.0],
+            [110.0, 164.81, 220.0, 261.63],
+          ]
+        : preset === 'lo-fi-warm'
+          ? [
+              [174.61, 220.0, 261.63, 329.63],
+              [164.81, 196.0, 246.94, 293.66],
+              [146.83, 174.61, 220.0, 261.63],
+              [130.81, 164.81, 196.0, 246.94],
+            ]
+          : [
+              [73.42, 146.83, 220.0],
+              [58.27, 116.54, 174.61],
+              [65.41, 130.81, 196.0],
+              [55.0, 110.0, 164.81],
+            ];
 
   const chordLen = Math.max(beat * 8, safeDur / chords.length);
   chords.forEach((notes, ci) => {
@@ -75,12 +102,19 @@ export async function renderMusicPresetBuffer(
     notes.forEach((freq, ni) => {
       const osc = offline.createOscillator();
       const gain = offline.createGain();
-      osc.type = preset === 'tension-bed' ? 'sawtooth' : ni === 0 ? 'sine' : 'triangle';
+      osc.type =
+        preset === 'tension-bed' || preset === 'cinematic-boom'
+          ? 'sawtooth'
+          : preset === 'bright-synth'
+            ? 'triangle'
+            : ni === 0
+              ? 'sine'
+              : 'triangle';
       osc.frequency.value = freq;
       const peak = ni === 0 ? 0.16 : 0.055;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(peak, start + 0.9);
-      gain.gain.setValueAtTime(peak * 0.82, Math.max(start + 1.0, end - 1.0));
+      gain.gain.linearRampToValueAtTime(peak, start + 0.7);
+      gain.gain.setValueAtTime(peak * 0.82, Math.max(start + 0.85, end - 0.9));
       gain.gain.linearRampToValueAtTime(0.0001, end);
       osc.connect(gain);
       gain.connect(masterFilter);
@@ -89,22 +123,28 @@ export async function renderMusicPresetBuffer(
     });
   });
 
-  // Gentle pulse / felt piano hits synced to BPM
+  // Gentle pulse / arpeggio / sub hit synced to BPM
   if (preset !== 'ambient-slate') {
-    const pulseNotes = [293.66, 329.63, 261.63, 220.0];
+    const pulseNotes =
+      preset === 'bright-synth' || preset === 'corporate-lift'
+        ? [523.25, 659.25, 587.33, 440.0]
+        : [293.66, 329.63, 261.63, 220.0];
+    const stepStride = preset === 'bright-synth' ? beat : beat * 2;
     let step = 0;
-    for (let t = 0; t < safeDur - 0.5; t += beat * 2) {
+    for (let t = 0; t < safeDur - 0.4; t += stepStride) {
       const osc = offline.createOscillator();
       const gain = offline.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = preset === 'minimal-pulse' ? 73.42 : pulseNotes[step % pulseNotes.length];
-      if (preset === 'minimal-pulse') {
-        osc.frequency.exponentialRampToValueAtTime(48.0, t + 0.35);
+      osc.type = preset === 'bright-synth' ? 'triangle' : 'sine';
+      if (preset === 'minimal-pulse' || preset === 'cinematic-boom') {
+        osc.frequency.setValueAtTime(preset === 'cinematic-boom' ? 92.0 : 73.42, t);
+        osc.frequency.exponentialRampToValueAtTime(preset === 'cinematic-boom' ? 38.0 : 48.0, t + 0.42);
+      } else {
+        osc.frequency.value = pulseNotes[step % pulseNotes.length];
       }
-      const peak = preset === 'minimal-pulse' ? 0.18 : 0.09;
+      const peak = preset === 'cinematic-boom' ? 0.24 : preset === 'minimal-pulse' ? 0.18 : 0.085;
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(peak, t + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(1.1, beat * 1.9));
+      gain.gain.linearRampToValueAtTime(peak, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(1.1, stepStride * 0.95));
       osc.connect(gain);
       gain.connect(masterFilter);
       osc.start(t);
@@ -155,6 +195,63 @@ export function scheduleSfxCue(
     osc.connect(g);
     osc.start(when);
     osc.stop(when + Math.max(0.55, durationSec + 0.05));
+    return;
+  }
+
+  if (kind === 'pop-click') {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(860, when);
+    osc.frequency.exponentialRampToValueAtTime(240, when + 0.07);
+    g.gain.linearRampToValueAtTime(gainLinear * 0.4, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.09);
+    osc.connect(g);
+    osc.start(when);
+    osc.stop(when + 0.11);
+    return;
+  }
+
+  if (kind === 'bell-ping') {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 1046.5;
+    g.gain.linearRampToValueAtTime(gainLinear * 0.24, when + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.65, durationSec));
+    osc.connect(g);
+    osc.start(when);
+    osc.stop(when + Math.max(0.7, durationSec + 0.05));
+    return;
+  }
+
+  if (kind === 'bass-drop') {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(140, when);
+    osc.frequency.exponentialRampToValueAtTime(28, when + Math.min(1.4, Math.max(0.6, durationSec)));
+    g.gain.linearRampToValueAtTime(gainLinear * 0.65, when + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.65, durationSec));
+    osc.connect(g);
+    osc.start(when);
+    osc.stop(when + Math.max(0.7, durationSec + 0.05));
+    return;
+  }
+
+  if (kind === 'riser') {
+    const dur = Math.max(0.6, Math.min(2.5, durationSec));
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, when);
+    osc.frequency.exponentialRampToValueAtTime(660, when + dur);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(300, when);
+    lp.frequency.exponentialRampToValueAtTime(2400, when + dur);
+    g.gain.linearRampToValueAtTime(gainLinear * 0.16, when + dur * 0.92);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc.connect(lp);
+    lp.connect(g);
+    osc.start(when);
+    osc.stop(when + dur + 0.05);
     return;
   }
 
