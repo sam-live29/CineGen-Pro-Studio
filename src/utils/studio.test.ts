@@ -87,16 +87,23 @@ function createFixtureProject(): ProductionProject {
   };
 }
 
-test('createDefaultProject ships as a clean empty video generation ground', () => {
+test('createDefaultProject loads the 10-second OpenNews social ad cleanly', () => {
   const proj = createDefaultProject();
-  assert.equal(proj.id, 'empty-stage');
-  assert.equal(proj.name, 'Untitled Video');
-  assert.equal(proj.brand.name, '');
-  assert.equal(proj.scenes.length, 0);
-  assert.equal(proj.sfxCues.length, 0);
-  assert.equal(computeTotalDuration(proj.scenes), 0);
-  assert.equal(proj.settings.aspectRatio, '16:9');
-  assert.equal(proj.settings.resolution, '1920x1080');
+  assert.equal(proj.id, 'opennews-social-10s');
+  assert.equal(proj.brand.name, 'OpenNews');
+  assert.equal(proj.scenes.length, 5);
+  assert.equal(computeTotalDuration(proj.scenes), 10);
+  assert.equal(proj.settings.targetDurationSec, 10);
+  assert.equal(proj.settings.aspectRatio, '9:16');
+  assert.equal(proj.settings.resolution, '1080x1920');
+  for (const scene of proj.scenes) {
+    assert.equal(scene.voiceover.source, 'tts');
+    assert.ok(scene.voiceover.audioUrl?.startsWith('/src/assets/audio/'));
+    assert.ok((scene.voiceover.actualDurationSec ?? 0) > 0);
+    assert.ok(scene.voiceover.startOffsetSec + (scene.voiceover.actualDurationSec ?? 0) <= scene.durationSec);
+  }
+  const issues = validateProduction(proj);
+  assert.equal(issues.filter((i) => i.severity === 'error').length, 0);
 });
 
 test('formatTimecode formats exact SMPTE frames at 24fps and 30fps', () => {

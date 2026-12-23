@@ -148,19 +148,24 @@ export default function App() {
         (ratio) => setDownloadProgress(ratio),
         controller.signal
       );
+      if (!result.blob || result.blob.size < 1024) {
+        throw new Error('Exported video file was empty.');
+      }
       const url = URL.createObjectURL(result.blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = result.filename;
+      a.rel = 'noopener';
+      a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
       if (!controller.signal.aborted) {
         const msg = err instanceof Error ? err.message : 'Unable to export video.';
         setDownloadError(msg);
-        window.setTimeout(() => setDownloadError(null), 5000);
+        window.setTimeout(() => setDownloadError(null), 6000);
       }
     } finally {
       exportAbortRef.current = null;

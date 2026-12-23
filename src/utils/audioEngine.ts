@@ -26,6 +26,9 @@ export function extractWaveformPeaks(buffer: AudioBuffer, bars = 48): number[] {
 
 export async function decodeAudioUrl(ctx: AudioContext, url: string): Promise<AudioBuffer> {
   const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Audio fetch failed (${res.status}) for ${url}`);
+  }
   const buf = await res.arrayBuffer();
   return ctx.decodeAudioData(buf);
 }
