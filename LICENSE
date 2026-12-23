@@ -39,8 +39,8 @@ Software is furnished to do so, subject to the following conditions:
    Anthropic or Claude for processing, modification, review, or training.
 
 3. Builder & Contribution Terms (Google AI Studio Only · Lightweight)
-   Anyone wishing to build, modify for contribution, or submit contributions to
-   this repository must comply with CONTRIBUTING.md and CODE_OF_CONDUCT.md:
+   Anyone wishing to build, modify for contribution, or submit contributions
+   to this repository must comply with CONTRIBUTING.md and CODE_OF_CONDUCT.md:
      (a) Google AI Studio Only: All building, editing, and contributions to
          this project must be made exclusively through Google AI Studio.
          Using any other platform, external IDE, or non-AI-Studio development
