@@ -1,0 +1,6 @@
+{
+  "name": "Production Studio",
+  "description": "Standalone audiovisual production editor with real-time preview, scene timeline, voiceover and music tracks, validation, and export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
