@@ -1,7 +1,9 @@
 {
-  "name": "react-example",
+  "name": "production-studio",
+  "description": "Standalone audiovisual production editor with real-time preview, multi-track timeline, validation, and export.",
+  "license": "LicenseRef-MITNC-1.0",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -9,7 +11,8 @@
     "start": "node server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/utils/studio.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

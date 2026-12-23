@@ -1,16 +1,5 @@
 import { useRef, useState } from 'react';
-import {
-  Undo2,
-  Redo2,
-  Save,
-  FolderOpen,
-  CheckCircle2,
-  AlertTriangle,
-  Download,
-  FileText,
-  SlidersHorizontal,
-  XCircle,
-} from 'lucide-react';
+import { Undo2, Redo2 } from 'lucide-react';
 import type { ProductionProject } from '../types/studio';
 
 interface TopBarProps {
@@ -27,11 +16,8 @@ interface TopBarProps {
   onSaveLocal: () => void;
   onDownloadJson: () => void;
   onOpenProjectFile: (file: File) => void;
-  onOpenBriefModal: () => void;
   onOpenValidation: () => void;
   onOpenExport: () => void;
-  onToggleInspector?: () => void;
-  inspectorOpen?: boolean;
 }
 
 export function TopBar({
@@ -48,11 +34,8 @@ export function TopBar({
   onSaveLocal,
   onDownloadJson,
   onOpenProjectFile,
-  onOpenBriefModal,
   onOpenValidation,
   onOpenExport,
-  onToggleInspector,
-  inspectorOpen,
 }: TopBarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
@@ -73,14 +56,13 @@ export function TopBar({
     ? new Date(lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : null;
 
+  const textBtn =
+    'h-8 px-2.5 text-[12px] font-medium text-[#9ea6b2] hover:text-[#eceef2] hover:bg-[#1d2026] rounded-[2px] transition-colors whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]';
+
   return (
-    <header className="h-11 shrink-0 flex items-center justify-between gap-3 px-3 bg-[#15171a] border-b border-[#272b32] select-none">
-      {/* Left: Studio mark + Editable Project Name */}
+    <header className="h-12 shrink-0 flex items-center justify-between gap-4 px-4 bg-[#141619] border-b border-[#23272e] select-none">
+      {/* Left: Plain editable project title (no logo or app branding) */}
       <div className="flex items-center gap-3 min-w-0">
-        <span className="text-[12px] font-semibold tracking-tight text-[#eceef2] whitespace-nowrap shrink-0">
-          Production Studio
-        </span>
-        <span className="h-3.5 w-px bg-[#2c313a] hidden sm:block shrink-0" aria-hidden="true" />
         {editingName ? (
           <input
             type="text"
@@ -96,7 +78,7 @@ export function TopBar({
                 setEditingName(false);
               }
             }}
-            className="hidden sm:block bg-[#0e0f11] border border-[#d97724] text-[#eceef2] text-[12px] px-2 py-0.5 rounded-sm w-56 outline-none"
+            className="bg-[#0e0f11] border-b border-[#d97724] text-[#eceef2] text-[13px] font-medium px-1.5 py-0.5 w-60 max-w-[55vw] outline-none"
           />
         ) : (
           <button
@@ -105,27 +87,26 @@ export function TopBar({
               setDraftName(project.name);
               setEditingName(true);
             }}
-            title="Click to rename project"
-            className="hidden sm:block text-[12px] text-[#a3aab5] hover:text-[#eceef2] truncate max-w-[220px] md:max-w-[280px] text-left transition-colors whitespace-nowrap"
+            title="Rename project"
+            className="text-[13px] font-medium text-[#eceef2] hover:text-white truncate max-w-[200px] sm:max-w-[340px] text-left transition-colors whitespace-nowrap"
           >
             {project.name}
           </button>
         )}
-        <span className="hidden lg:inline-block text-[11px] font-mono tabular-nums text-[#707885] whitespace-nowrap shrink-0">
-          {isDirty ? 'Unsaved changes' : formattedSave ? `Saved ${formattedSave}` : 'Local workspace'}
+        <span className="hidden md:inline text-[11px] font-mono tabular-nums text-[#636b77] whitespace-nowrap shrink-0">
+          {isDirty ? 'Unsaved' : formattedSave ? `Saved ${formattedSave}` : ''}
         </span>
       </div>
 
-      {/* Right: Operational Controls */}
+      {/* Right: Clean enterprise actions */}
       <div className="flex items-center gap-1 shrink-0">
-        {/* Undo / Redo */}
         <button
           type="button"
           onClick={onUndo}
           disabled={!canUndo}
           aria-label="Undo"
           title="Undo (Ctrl+Z)"
-          className="h-7 w-7 flex items-center justify-center rounded-sm text-[#a3aab5] hover:text-[#eceef2] hover:bg-[#23272e] disabled:opacity-35 disabled:hover:bg-transparent transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]"
+          className="h-8 w-8 flex items-center justify-center text-[#8b939e] hover:text-[#eceef2] hover:bg-[#1d2026] rounded-[2px] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
         >
           <Undo2 className="w-3.5 h-3.5" />
         </button>
@@ -135,24 +116,13 @@ export function TopBar({
           disabled={!canRedo}
           aria-label="Redo"
           title="Redo (Ctrl+Shift+Z)"
-          className="h-7 w-7 flex items-center justify-center rounded-sm text-[#a3aab5] hover:text-[#eceef2] hover:bg-[#23272e] disabled:opacity-35 disabled:hover:bg-transparent transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]"
+          className="h-8 w-8 flex items-center justify-center text-[#8b939e] hover:text-[#eceef2] hover:bg-[#1d2026] rounded-[2px] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
         >
           <Redo2 className="w-3.5 h-3.5" />
         </button>
 
-        <span className="h-3.5 w-px bg-[#2c313a] mx-1 hidden md:block" aria-hidden="true" />
+        <span className="h-4 w-px bg-[#262a32] mx-1.5 hidden sm:block" aria-hidden="true" />
 
-        {/* New Directed Brief */}
-        <button
-          type="button"
-          onClick={onOpenBriefModal}
-          className="hidden md:flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-[11px] font-medium text-[#c7cdd6] hover:text-[#eceef2] hover:bg-[#23272e] transition-colors whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]"
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>Brief</span>
-        </button>
-
-        {/* Open Project JSON */}
         <input
           ref={fileInputRef}
           type="file"
@@ -167,15 +137,11 @@ export function TopBar({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          aria-label="Open project file"
-          title="Open saved .studio.json project"
-          className="hidden md:flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-[11px] font-medium text-[#c7cdd6] hover:text-[#eceef2] hover:bg-[#23272e] transition-colors whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]"
+          className={`hidden sm:inline-flex items-center ${textBtn}`}
         >
-          <FolderOpen className="w-3.5 h-3.5" />
-          <span>Open</span>
+          Open
         </button>
 
-        {/* Save dropdown */}
         <div className="relative">
           <button
             type="button"
@@ -183,25 +149,23 @@ export function TopBar({
               onSaveLocal();
               setSaveMenuOpen((v) => !v);
             }}
-            aria-label="Save project"
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-[11px] font-medium text-[#c7cdd6] hover:text-[#eceef2] hover:bg-[#23272e] transition-colors whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]"
+            className={textBtn}
           >
-            <Save className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Save</span>
+            Save
           </button>
           {saveMenuOpen && (
             <>
               <div className="fixed inset-0 z-30" onClick={() => setSaveMenuOpen(false)} />
-              <div className="absolute right-0 mt-1 w-48 z-40 bg-[#1c1f24] border border-[#363c46] rounded-sm py-1 shadow-xl">
+              <div className="absolute right-0 mt-1 w-48 z-40 bg-[#1a1d22] border border-[#2d323b] py-1 shadow-xl">
                 <button
                   type="button"
                   onClick={() => {
                     onSaveLocal();
                     setSaveMenuOpen(false);
                   }}
-                  className="w-full text-left px-3 py-1.5 text-[11px] text-[#eceef2] hover:bg-[#2a2f38]"
+                  className="w-full text-left px-3 py-1.5 text-[12px] text-[#eceef2] hover:bg-[#252a33]"
                 >
-                  Save to browser workspace
+                  Save to workspace
                 </button>
                 <button
                   type="button"
@@ -209,57 +173,38 @@ export function TopBar({
                     onDownloadJson();
                     setSaveMenuOpen(false);
                   }}
-                  className="w-full text-left px-3 py-1.5 text-[11px] text-[#c7cdd6] hover:bg-[#2a2f38]"
+                  className="w-full text-left px-3 py-1.5 text-[12px] text-[#a3aab5] hover:bg-[#252a33]"
                 >
-                  Download project (.studio.json)
+                  Download project JSON
                 </button>
               </div>
             </>
           )}
         </div>
 
-        {/* Validation QA button */}
         <button
           type="button"
           onClick={onOpenValidation}
           aria-label="Validate production"
-          className="hidden sm:flex items-center gap-1.5 h-7 px-2.5 rounded-sm text-[11px] font-medium text-[#c7cdd6] hover:text-[#eceef2] hover:bg-[#23272e] transition-colors whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]"
+          className={`hidden sm:inline-flex items-center ${textBtn} ${
+            errorCount > 0
+              ? 'text-[#f87171]'
+              : warningCount > 0
+                ? 'text-[#e8a44c]'
+                : 'text-[#8fd1a6]'
+          }`}
         >
-          {errorCount > 0 ? (
-            <XCircle className="w-3.5 h-3.5 text-[#f87171]" />
-          ) : warningCount > 0 ? (
-            <AlertTriangle className="w-3.5 h-3.5 text-[#f59e0b]" />
-          ) : (
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#4ade80]" />
-          )}
           <span className="tabular-nums">
             Validate{errorCount > 0 ? ` (${errorCount})` : warningCount > 0 ? ` (${warningCount})` : ''}
           </span>
         </button>
 
-        {/* Inspector toggle (desktop) */}
-        {onToggleInspector && (
-          <button
-            type="button"
-            onClick={onToggleInspector}
-            aria-label={inspectorOpen ? 'Hide inspector panel' : 'Show inspector panel'}
-            title="Toggle settings panel"
-            className={`hidden lg:flex h-7 w-7 items-center justify-center rounded-sm transition-colors ${
-              inspectorOpen ? 'text-[#eceef2] bg-[#23272e]' : 'text-[#707885] hover:text-[#eceef2] hover:bg-[#23272e]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-          </button>
-        )}
-
-        {/* Primary Action: Export */}
         <button
           type="button"
           onClick={onOpenExport}
-          className="ml-1 flex items-center gap-1.5 h-7 px-3 rounded-sm bg-[#d97724] hover:bg-[#e58835] text-[#0e0f11] text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#eceef2]"
+          className="ml-1 h-8 px-3.5 rounded-[2px] bg-[#eceef2] hover:bg-white text-[#0e0f11] text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#d97724]"
         >
-          <Download className="w-3.5 h-3.5" />
-          <span>Export</span>
+          Export
         </button>
       </div>
     </header>

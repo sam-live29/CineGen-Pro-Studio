@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SlidersHorizontal, Layers } from 'lucide-react';
 import { createDefaultProject } from './data/defaultProject';
-import type {
-  AspectRatio,
-  ProductionProject,
-  Scene,
-  SfxCue,
-} from './types/studio';
+import type { AspectRatio, ProductionProject, Scene, SfxCue } from './types/studio';
 import {
   canRedo,
   canUndo,
@@ -16,15 +10,9 @@ import {
   undoHistory,
 } from './utils/history';
 import {
-  addBlankScene,
   addSfxCue,
   buildScriptPacingEnvelope,
-  deleteScene,
   deleteSfxCue,
-  duplicateScene,
-  reorderScenes,
-  resizeSceneDuration,
-  splitSceneAtTime,
   touchProject,
   updateSceneById,
   updateSfxCue,
@@ -33,7 +21,6 @@ import {
   RESOLUTION_PRESETS,
   computeSceneRanges,
   computeTotalDuration,
-  snapToFrame,
 } from './utils/timecode';
 import { summarizeValidation, validateProduction } from './utils/validation';
 import {
@@ -47,7 +34,7 @@ import {
 import { decodeAudioUrl, extractWaveformPeaks, sharedAudioScheduler } from './utils/audioEngine';
 import { TopBar } from './components/TopBar';
 import { PreviewMonitor } from './components/PreviewMonitor';
-import { TimelineDock } from './components/TimelineDock';
+import { MediaOverviewStrip } from './components/MediaOverviewStrip';
 import { InspectorPanel, InspectorTab } from './components/InspectorPanel';
 import { BriefModal, ExportModal, ValidationModal } from './components/Modals';
 
@@ -68,12 +55,8 @@ export default function App() {
   const [selectedSfxId, setSelectedSfxId] = useState<string | null>(null);
   const [playheadSec, setPlayheadSec] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [loopEnabled, setLoopEnabled] = useState(false);
   const [showGuides, setShowGuides] = useState(false);
-
-  const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('scene');
-  const [mobilePanel, setMobilePanel] = useState<'timeline' | 'inspector'>('timeline');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('generate');
 
   const [isDirty, setIsDirty] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -104,14 +87,12 @@ export default function App() {
     });
   }, []);
 
-  // Hydrate locally saved workspace & IndexedDB media blobs on mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const saved = await loadProjectLocal();
       if (!saved || cancelled) return;
 
-      // Rehydrate any persisted media/audio blobs back to object URLs
       const restoredScenes = await Promise.all(
         saved.scenes.map(async (scene) => {
           let mediaUrl = scene.mediaUrl;
@@ -157,12 +138,12 @@ export default function App() {
   const totalDur = useMemo(() => computeTotalDuration(project.scenes), [project.scenes]);
   const validationIssues = useMemo(() => validateProduction(project), [project]);
   const validationSummary = useMemo(() => summarizeValidation(validationIssues), [validationIssues]);
+  const ranges = useMemo(() => computeSceneRanges(project.scenes), [project.scenes]);
   const selectedScene = useMemo(
     () => project.scenes.find((s) => s.id === selectedSceneId) ?? project.scenes[0] ?? null,
     [project.scenes, selectedSceneId]
   );
 
-  // Stop playback helper
   const stopPlayback = useCallback(() => {
     if (playbackRafRef.current !== null) {
       cancelAnimationFrame(playbackRafRef.current);
@@ -174,16 +155,18 @@ export default function App() {
 
   const startPlayback = useCallback(
     async (fromSec: number) => {
+      if (playbackRafRef.current !== null) {
+        cancelAnimationFrame(playbackRafRef.current);
+        playbackRafRef.current = null;
+      }
       const dur = computeTotalDuration(projectRef.current.scenes);
-      const startAt = fromSec >= dur - 0.05 ? 0 : fromSec;
+      const startAt = fromSec >= dur - 0.05 ? 0 : Math.max(0, Math.min(dur, fromSec));
       setPlayheadSec(startAt);
       setIsPlaying(true);
       playbackStartWallRef.current = performance.now();
       playbackStartPosRef.current = startAt;
 
-      sharedAudioScheduler.start(projectRef.current, startAt).catch(() => {
-        // Continue silent visual preview if browser blocks AudioContext
-      });
+      sharedAudioScheduler.start(projectRef.current, startAt).catch(() => {});
 
       const tick = () => {
         const elapsed = (performance.now() - playbackStartWallRef.current) / 1000;
@@ -191,24 +174,16 @@ export default function App() {
         const curDur = computeTotalDuration(projectRef.current.scenes);
 
         if (nextPos >= curDur) {
-          if (loopEnabled) {
-            playbackStartWallRef.current = performance.now();
-            playbackStartPosRef.current = 0;
-            setPlayheadSec(0);
-            sharedAudioScheduler.start(projectRef.current, 0).catch(() => {});
-          } else {
-            setPlayheadSec(curDur);
-            stopPlayback();
-            return;
-          }
-        } else {
-          setPlayheadSec(nextPos);
+          setPlayheadSec(curDur);
+          stopPlayback();
+          return;
         }
+        setPlayheadSec(Math.max(0, Math.min(curDur, nextPos)));
         playbackRafRef.current = requestAnimationFrame(tick);
       };
       playbackRafRef.current = requestAnimationFrame(tick);
     },
-    [loopEnabled, stopPlayback]
+    [stopPlayback]
   );
 
   const handleTogglePlay = useCallback(() => {
@@ -220,37 +195,9 @@ export default function App() {
     (timeSec: number) => {
       const clamped = Math.max(0, Math.min(totalDur, timeSec));
       setPlayheadSec(clamped);
-      if (isPlaying) {
-        startPlayback(clamped);
-      }
+      if (isPlaying) startPlayback(clamped);
     },
     [totalDur, isPlaying, startPlayback]
-  );
-
-  const handleStepFrame = useCallback(
-    (deltaFrames: number) => {
-      if (isPlaying) stopPlayback();
-      const step = deltaFrames / Math.max(1, project.settings.frameRate);
-      setPlayheadSec((prev) => snapToFrame(Math.max(0, Math.min(totalDur, prev + step)), project.settings.frameRate));
-    },
-    [isPlaying, project.settings.frameRate, stopPlayback, totalDur]
-  );
-
-  const handleJumpScene = useCallback(
-    (delta: number) => {
-      const ranges = computeSceneRanges(project.scenes);
-      const curIdx = Math.max(
-        0,
-        ranges.findIndex((r) => playheadSec >= r.startSec && playheadSec < r.endSec)
-      );
-      const nextIdx = Math.max(0, Math.min(ranges.length - 1, curIdx + delta));
-      const target = ranges[nextIdx];
-      if (target) {
-        setSelectedSceneId(target.scene.id);
-        handleSeek(target.startSec);
-      }
-    },
-    [handleSeek, playheadSec, project.scenes]
   );
 
   const handleSaveLocal = useCallback(async () => {
@@ -258,13 +205,12 @@ export default function App() {
       const ts = await saveProjectLocal(projectRef.current);
       setLastSavedAt(ts);
       setIsDirty(false);
-      showNotice('Project saved to browser workspace');
+      showNotice('Project saved to workspace');
     } catch {
       showNotice('Unable to save to browser storage');
     }
   }, [showNotice]);
 
-  // Global keyboard shortcuts (skip when typing inside form fields)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -281,22 +227,14 @@ export default function App() {
         else setHistory((h) => undoHistory(h));
         return;
       }
-      if (inInput) return;
-
-      if (e.code === 'Space') {
+      if (!inInput && e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        handleStepFrame(-1);
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        handleStepFrame(1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSaveLocal, handleStepFrame, handleTogglePlay]);
+  }, [handleSaveLocal, handleTogglePlay]);
 
   const handleAssetError = useCallback((sceneId: string, broken: boolean) => {
     setHistory((h) => {
@@ -314,15 +252,13 @@ export default function App() {
       setSelectedSceneId(sceneId);
       setSelectedSfxId(null);
       if (jumpToStart) {
-        const ranges = computeSceneRanges(project.scenes);
         const match = ranges.find((r) => r.scene.id === sceneId);
         if (match) handleSeek(match.startSec);
       }
     },
-    [handleSeek, project.scenes]
+    [handleSeek, ranges]
   );
 
-  // Media Uploads persisted in IndexedDB
   const handleUploadSceneMedia = useCallback(
     async (sceneId: string, file: File) => {
       const blobId = `media-${sceneId}-${Date.now()}`;
@@ -357,7 +293,7 @@ export default function App() {
         duration = Number(buf.duration.toFixed(2));
         waveform = extractWaveformPeaks(buf, 48);
       } catch {
-        // Proceed with audio URL even if peak decode fails
+        // Proceed even if waveform extraction fails
       }
       commit((p) =>
         updateSceneById(p, sceneId, (s) => ({
@@ -372,7 +308,7 @@ export default function App() {
           },
         }))
       );
-      showNotice(`Attached VO: ${file.name}`);
+      showNotice(`Attached audio: ${file.name}`);
     },
     [commit, showNotice]
   );
@@ -388,7 +324,7 @@ export default function App() {
         const buf = await decodeAudioUrl(ctx, url);
         duration = Number(buf.duration.toFixed(2));
       } catch {
-        // Ignore decode duration error
+        // Proceed even if duration decode fails
       }
       commit((p) =>
         touchProject({
@@ -403,7 +339,7 @@ export default function App() {
           },
         })
       );
-      showNotice(`Loaded music bed: ${file.name}`);
+      showNotice(`Loaded music: ${file.name}`);
     },
     [commit, showNotice]
   );
@@ -413,8 +349,10 @@ export default function App() {
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
-          commit((p) => touchProject({ ...p, brand: { ...p.brand, logoDataUrl: reader.result as string } }));
-          showNotice('Brand logo updated');
+          commit((p) =>
+            touchProject({ ...p, brand: { ...p.brand, logoDataUrl: reader.result as string } })
+          );
+          showNotice('End-frame logo updated');
         }
       };
       reader.readAsDataURL(file);
@@ -422,7 +360,6 @@ export default function App() {
     [commit, showNotice]
   );
 
-  // Server-side Gemini TTS voiceover synthesis (gemini-3.8-flash-lite-tts)
   const handleSynthesizeSceneVo = useCallback(
     async (sceneId: string) => {
       const scene = projectRef.current.scenes.find((s) => s.id === sceneId);
@@ -439,9 +376,7 @@ export default function App() {
           }),
         });
         const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Voiceover synthesis failed.');
-        }
+        if (!res.ok) throw new Error(data.error || 'Voiceover generation failed.');
 
         const blob = base64ToBlob(data.base64Audio, data.mimeType || 'audio/wav');
         const blobId = `vo-tts-${sceneId}-${Date.now()}`;
@@ -472,9 +407,9 @@ export default function App() {
             },
           }))
         );
-        showNotice(`Synthesized VO (${actualDurationSec ? `${actualDurationSec.toFixed(1)}s` : 'WAV'})`);
+        showNotice(`Generated voiceover${actualDurationSec ? ` (${actualDurationSec.toFixed(1)}s)` : ''}`);
       } catch (err) {
-        showNotice(err instanceof Error ? err.message : 'Voiceover synthesis failed');
+        showNotice(err instanceof Error ? err.message : 'Voiceover generation failed');
       } finally {
         setVoBusySceneId(null);
       }
@@ -482,7 +417,6 @@ export default function App() {
     [commit, showNotice]
   );
 
-  // Surgical single-scene revision via Gemini Helium
   const handleReviseScene = useCallback(
     async (sceneId: string, instruction: string): Promise<string> => {
       const target = projectRef.current.scenes.find((s) => s.id === sceneId);
@@ -511,9 +445,13 @@ export default function App() {
           return {
             ...s,
             title: typeof patch.title === 'string' ? patch.title : s.title,
-            durationSec: typeof patch.durationSec === 'number' ? Math.max(1, Math.min(60, patch.durationSec)) : s.durationSec,
+            durationSec:
+              typeof patch.durationSec === 'number'
+                ? Math.max(1, Math.min(60, patch.durationSec))
+                : s.durationSec,
             cameraMove: patch.cameraMove ?? s.cameraMove,
-            moveIntensity: typeof patch.moveIntensity === 'number' ? patch.moveIntensity : s.moveIntensity,
+            moveIntensity:
+              typeof patch.moveIntensity === 'number' ? patch.moveIntensity : s.moveIntensity,
             framing: typeof patch.framing === 'string' ? patch.framing : s.framing,
             lighting: typeof patch.lighting === 'string' ? patch.lighting : s.lighting,
             composition: typeof patch.composition === 'string' ? patch.composition : s.composition,
@@ -526,14 +464,21 @@ export default function App() {
                 : s.transitionDurationSec,
             overlay: {
               ...s.overlay,
-              headline: typeof patch.overlayHeadline === 'string' ? patch.overlayHeadline : s.overlay.headline,
-              subline: typeof patch.overlaySubline === 'string' ? patch.overlaySubline : s.overlay.subline,
+              headline:
+                typeof patch.overlayHeadline === 'string'
+                  ? patch.overlayHeadline
+                  : s.overlay.headline,
+              subline:
+                typeof patch.overlaySubline === 'string'
+                  ? patch.overlaySubline
+                  : s.overlay.subline,
               position: patch.overlayPosition ?? s.overlay.position,
             },
             voiceover: {
               ...s.voiceover,
               script: nextScript,
-              delivery: typeof patch.voDelivery === 'string' ? patch.voDelivery : s.voiceover.delivery,
+              delivery:
+                typeof patch.voDelivery === 'string' ? patch.voDelivery : s.voiceover.delivery,
               startOffsetSec:
                 typeof patch.voStartOffsetSec === 'number'
                   ? patch.voStartOffsetSec
@@ -551,12 +496,11 @@ export default function App() {
           };
         })
       );
-      return data.summary || 'Revision applied to selected scene.';
+      return data.summary || 'Revision applied.';
     },
     [commit]
   );
 
-  // Full 7-point directed production brief planner
   const handlePlanProduction = useCallback(
     async (params: {
       prompt: string;
@@ -570,7 +514,7 @@ export default function App() {
         body: JSON.stringify(params),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not plan production.');
+      if (!res.ok) throw new Error(data.error || 'Could not generate plan.');
 
       const plan = data.plan;
       const existingAssets = projectRef.current.scenes.map((s) => s.mediaUrl).filter(Boolean);
@@ -641,22 +585,22 @@ export default function App() {
             ...p.brand,
             name: String(plan.brandName || params.brandName || p.brand.name),
             productLine: String(plan.productLine || p.brand.productLine),
-            accentHex: typeof plan.accentHex === 'string' && /^#/.test(plan.accentHex) ? plan.accentHex : p.brand.accentHex,
-            palette: Array.isArray(plan.palette) && plan.palette.length >= 3 ? plan.palette : p.brand.palette,
+            accentHex:
+              typeof plan.accentHex === 'string' && /^#/.test(plan.accentHex)
+                ? plan.accentHex
+                : p.brand.accentHex,
+            palette:
+              Array.isArray(plan.palette) && plan.palette.length >= 3
+                ? plan.palette
+                : p.brand.palette,
           },
-          brief: {
-            ...p.brief,
-            ...(plan.brief || {}),
-          },
+          brief: { ...p.brief, ...(plan.brief || {}) },
           musicTrack: {
             ...p.musicTrack,
             preset: plan.musicPreset || p.musicTrack.preset,
             bpm: Number(plan.musicBpm) || p.musicTrack.bpm,
           },
-          voTrack: {
-            ...p.voTrack,
-            style: String(plan.voStyle || p.voTrack.style),
-          },
+          voTrack: { ...p.voTrack, style: String(plan.voStyle || p.voTrack.style) },
           scenes: newScenes,
           sfxCues: newSfx,
         })
@@ -666,7 +610,7 @@ export default function App() {
         setSelectedSceneId(newScenes[0].id);
         setPlayheadSec(0);
       }
-      showNotice('Directed production plan applied');
+      showNotice('Storyboard plan applied');
     },
     [commit, showNotice]
   );
@@ -688,11 +632,60 @@ export default function App() {
     [showNotice, stopPlayback]
   );
 
-  const ranges = useMemo(() => computeSceneRanges(project.scenes), [project.scenes]);
+  const inspectorProps = {
+    project,
+    selectedScene,
+    selectedSfxId,
+    activeTab: inspectorTab,
+    onChangeTab: setInspectorTab,
+    onUpdateScene: (id: string, fn: (scene: Scene) => Scene) => commit((p) => updateSceneById(p, id, fn)),
+    onUploadSceneMedia: handleUploadSceneMedia,
+    onUploadSceneVo: handleUploadSceneVo,
+    onSynthesizeSceneVo: handleSynthesizeSceneVo,
+    onReviseScene: handleReviseScene,
+    onUpdateVoTrack: (patch: Partial<ProductionProject['voTrack']>) =>
+      commit((p) => touchProject({ ...p, voTrack: { ...p.voTrack, ...patch } })),
+    onUpdateMusicTrack: (patch: Partial<ProductionProject['musicTrack']>) =>
+      commit((p) => touchProject({ ...p, musicTrack: { ...p.musicTrack, ...patch } })),
+    onUploadMusicFile: handleUploadMusicFile,
+    onUpdateSfxTrack: (patch: Partial<ProductionProject['sfxTrack']>) =>
+      commit((p) => touchProject({ ...p, sfxTrack: { ...p.sfxTrack, ...patch } })),
+    onAddSfxCue: () =>
+      commit((p) =>
+        addSfxCue(p, {
+          label: 'Sound Effect',
+          kind: 'soft-tick',
+          timeSec: Number(playheadSec.toFixed(1)),
+          durationSec: 0.6,
+          gainDb: -8,
+          sceneId: selectedScene?.id,
+        })
+      ),
+    onUpdateSfxCue: (cueId: string, patch: Partial<SfxCue>) =>
+      commit((p) => updateSfxCue(p, cueId, patch)),
+    onDeleteSfxCue: (cueId: string) => {
+      commit((p) => deleteSfxCue(p, cueId));
+      if (selectedSfxId === cueId) setSelectedSfxId(null);
+    },
+    onAuditionSfx: (cue: SfxCue) =>
+      sharedAudioScheduler.auditionSfx(
+        cue,
+        project.settings.masterGainDb,
+        project.sfxTrack.gainDb
+      ),
+    onUpdateSettings: (patch: Partial<ProductionProject['settings']>) =>
+      commit((p) => touchProject({ ...p, settings: { ...p.settings, ...patch } })),
+    onUpdateBrand: (patch: Partial<ProductionProject['brand']>) =>
+      commit((p) => touchProject({ ...p, brand: { ...p.brand, ...patch } })),
+    onUpdateBrief: (patch: Partial<ProductionProject['brief']>) =>
+      commit((p) => touchProject({ ...p, brief: { ...p.brief, ...patch } })),
+    onUploadBrandLogo: handleUploadBrandLogo,
+    onOpenBriefModal: () => setBriefModalOpen(true),
+    voBusySceneId,
+  };
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#0e0f11] text-[#eceef2]">
-      {/* Top NLE Bar */}
       <TopBar
         project={project}
         canUndo={canUndo(history)}
@@ -710,28 +703,20 @@ export default function App() {
           showNotice('Downloaded project JSON');
         }}
         onOpenProjectFile={handleOpenProjectFile}
-        onOpenBriefModal={() => setBriefModalOpen(true)}
         onOpenValidation={() => setValidationOpen(true)}
         onOpenExport={() => setExportOpen(true)}
-        onToggleInspector={() => setInspectorOpen((v) => !v)}
-        inspectorOpen={inspectorOpen}
       />
 
-      {/* DESKTOP LAYOUT (lg+) */}
-      <div className="hidden lg:flex flex-1 flex-col min-h-0 overflow-hidden">
-        {/* Upper Workspace: Preview Monitor + Inspector */}
-        <div className="flex-1 flex min-h-0 overflow-hidden">
+      {/* Desktop workspace */}
+      <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
           <PreviewMonitor
             project={project}
             playheadSec={playheadSec}
             isPlaying={isPlaying}
-            loopEnabled={loopEnabled}
             showGuides={showGuides}
             onTogglePlay={handleTogglePlay}
             onSeek={handleSeek}
-            onStepFrame={handleStepFrame}
-            onJumpScene={handleJumpScene}
-            onToggleLoop={() => setLoopEnabled((v) => !v)}
             onToggleGuides={() => setShowGuides((v) => !v)}
             onToggleMasterMute={() =>
               commit((p) =>
@@ -748,149 +733,39 @@ export default function App() {
             }
             onAssetError={handleAssetError}
           />
-          {inspectorOpen && (
-            <div className="w-[320px] xl:w-[344px] shrink-0 min-h-0">
-              <InspectorPanel
-                project={project}
-                selectedScene={selectedScene}
-                selectedSfxId={selectedSfxId}
-                activeTab={inspectorTab}
-                onChangeTab={setInspectorTab}
-                onUpdateScene={(id, fn) => commit((p) => updateSceneById(p, id, fn))}
-                onUploadSceneMedia={handleUploadSceneMedia}
-                onUploadSceneVo={handleUploadSceneVo}
-                onSynthesizeSceneVo={handleSynthesizeSceneVo}
-                onReviseScene={handleReviseScene}
-                onUpdateVoTrack={(patch) =>
-                  commit((p) => touchProject({ ...p, voTrack: { ...p.voTrack, ...patch } }))
-                }
-                onUpdateMusicTrack={(patch) =>
-                  commit((p) => touchProject({ ...p, musicTrack: { ...p.musicTrack, ...patch } }))
-                }
-                onUploadMusicFile={handleUploadMusicFile}
-                onUpdateSfxTrack={(patch) =>
-                  commit((p) => touchProject({ ...p, sfxTrack: { ...p.sfxTrack, ...patch } }))
-                }
-                onAddSfxCue={() =>
-                  commit((p) =>
-                    addSfxCue(p, {
-                      label: 'Foley Cue',
-                      kind: 'soft-tick',
-                      timeSec: playheadSec,
-                      durationSec: 0.6,
-                      gainDb: -8,
-                      sceneId: selectedScene?.id,
-                    })
-                  )
-                }
-                onUpdateSfxCue={(cueId, patch) => commit((p) => updateSfxCue(p, cueId, patch))}
-                onDeleteSfxCue={(cueId) => {
-                  commit((p) => deleteSfxCue(p, cueId));
-                  if (selectedSfxId === cueId) setSelectedSfxId(null);
-                }}
-                onAuditionSfx={(cue) =>
-                  sharedAudioScheduler.auditionSfx(
-                    cue,
-                    project.settings.masterGainDb,
-                    project.sfxTrack.gainDb
-                  )
-                }
-                onUpdateSettings={(patch) =>
-                  commit((p) => touchProject({ ...p, settings: { ...p.settings, ...patch } }))
-                }
-                onUpdateBrand={(patch) =>
-                  commit((p) => touchProject({ ...p, brand: { ...p.brand, ...patch } }))
-                }
-                onUpdateBrief={(patch) =>
-                  commit((p) => touchProject({ ...p, brief: { ...p.brief, ...patch } }))
-                }
-                onUploadBrandLogo={handleUploadBrandLogo}
-                onOpenBriefModal={() => setBriefModalOpen(true)}
-                voBusySceneId={voBusySceneId}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Lower Dock: Scene Strip & Separate Audio Tracks */}
-        <div className="h-[268px] shrink-0 min-h-0">
-          <TimelineDock
+          <MediaOverviewStrip
             project={project}
             selectedSceneId={selectedScene?.id ?? ''}
-            selectedSfxId={selectedSfxId}
-            playheadSec={playheadSec}
             onSelectScene={handleSelectScene}
-            onSelectSfx={(cue) => {
-              setSelectedSfxId(cue?.id ?? null);
-              if (cue) setInspectorTab('audio');
-            }}
-            onSeek={handleSeek}
-            onAddScene={() => {
-              const out = addBlankScene(project, selectedScene?.id);
-              commit(() => out.project);
-              setSelectedSceneId(out.newSceneId);
-            }}
-            onDuplicateScene={() => {
-              if (!selectedScene) return;
-              const out = duplicateScene(project, selectedScene.id);
-              commit(() => out.project);
-              if (out.newSceneId) setSelectedSceneId(out.newSceneId);
-            }}
-            onSplitAtPlayhead={() => {
-              const out = splitSceneAtTime(project, playheadSec);
-              if (out.newSceneId) {
-                commit(() => out.project);
-                setSelectedSceneId(out.newSceneId);
-                showNotice('Split scene at playhead');
-              } else {
-                showNotice('Move playhead inside a scene to split');
-              }
-            }}
-            onDeleteScene={() => {
-              if (!selectedScene) return;
-              const idx = project.scenes.findIndex((s) => s.id === selectedScene.id);
-              commit((p) => deleteScene(p, selectedScene.id));
-              const fallback = project.scenes[Math.max(0, idx - 1)] || project.scenes[0];
-              if (fallback) setSelectedSceneId(fallback.id);
-            }}
-            onMoveScene={(dir) => {
-              const idx = project.scenes.findIndex((s) => s.id === selectedScene?.id);
-              if (idx < 0) return;
-              commit((p) => reorderScenes(p, idx, idx + dir));
-            }}
-            onResizeScene={(sceneId, durationSec) =>
-              commit((p) => resizeSceneDuration(p, sceneId, durationSec))
+            onToggleTrackMute={(track) =>
+              commit((p) =>
+                track === 'vo'
+                  ? touchProject({ ...p, voTrack: { ...p.voTrack, muted: !p.voTrack.muted } })
+                  : touchProject({
+                      ...p,
+                      musicTrack: { ...p.musicTrack, muted: !p.musicTrack.muted },
+                    })
+              )
             }
-            onToggleTrackFlag={(track, flag) =>
-              commit((p) => {
-                if (track === 'vo') {
-                  return touchProject({ ...p, voTrack: { ...p.voTrack, [flag]: !p.voTrack[flag] } });
-                }
-                if (track === 'music') {
-                  return touchProject({ ...p, musicTrack: { ...p.musicTrack, [flag]: !p.musicTrack[flag] } });
-                }
-                return touchProject({ ...p, sfxTrack: { ...p.sfxTrack, [flag]: !p.sfxTrack[flag] } });
-              })
-            }
+            onOpenAudioSettings={() => setInspectorTab('audio')}
           />
+        </div>
+
+        <div className="w-[368px] shrink-0 min-h-0 border-l border-[#23272e]">
+          <InspectorPanel {...inspectorProps} />
         </div>
       </div>
 
-      {/* MOBILE / TABLET LAYOUT (<lg) */}
+      {/* Mobile workspace */}
       <div className="flex lg:hidden flex-1 flex-col min-h-0 overflow-hidden">
-        {/* Compact priority preview */}
-        <div className="h-[38vh] min-h-[230px] max-h-[340px] shrink-0 flex flex-col border-b border-[#272b32]">
+        <div className="h-[34vh] min-h-[210px] max-h-[300px] shrink-0 flex flex-col border-b border-[#23272e]">
           <PreviewMonitor
             project={project}
             playheadSec={playheadSec}
             isPlaying={isPlaying}
-            loopEnabled={loopEnabled}
             showGuides={showGuides}
             onTogglePlay={handleTogglePlay}
             onSeek={handleSeek}
-            onStepFrame={handleStepFrame}
-            onJumpScene={handleJumpScene}
-            onToggleLoop={() => setLoopEnabled((v) => !v)}
             onToggleGuides={() => setShowGuides((v) => !v)}
             onToggleMasterMute={() =>
               commit((p) =>
@@ -909,8 +784,8 @@ export default function App() {
           />
         </div>
 
-        {/* Horizontal swipeable scene selector strip */}
-        <div className="shrink-0 flex items-center gap-2 overflow-x-auto px-3 py-2 bg-[#121417] border-b border-[#272b32]">
+        {/* Horizontal scene selector */}
+        <div className="shrink-0 flex items-center gap-2 overflow-x-auto px-3 py-2 bg-[#141619] border-b border-[#23272e]">
           {ranges.map((r) => {
             const active = r.scene.id === selectedScene?.id;
             return (
@@ -918,8 +793,8 @@ export default function App() {
                 key={`mob-${r.scene.id}`}
                 type="button"
                 onClick={() => handleSelectScene(r.scene.id, true)}
-                className={`shrink-0 w-[108px] h-[58px] rounded-sm overflow-hidden relative border text-left ${
-                  active ? 'border-[#d97724]' : 'border-[#2d323b]'
+                className={`shrink-0 w-[108px] h-[54px] overflow-hidden relative text-left ${
+                  active ? 'ring-1 ring-[#d97724]' : 'opacity-80 hover:opacity-100'
                 }`}
               >
                 {r.scene.mediaUrl && r.scene.mediaType === 'image' && (
@@ -927,10 +802,10 @@ export default function App() {
                     src={r.scene.mediaUrl}
                     alt={r.scene.title}
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover opacity-60"
+                    className="absolute inset-0 w-full h-full object-cover opacity-70"
                   />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/45" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/35" />
                 <div className="relative z-10 h-full flex flex-col justify-between p-1.5">
                   <div className="flex justify-between font-mono text-[9px] tabular-nums text-[#eceef2]">
                     <span>{String(r.index + 1).padStart(2, '0')}</span>
@@ -945,170 +820,21 @@ export default function App() {
           })}
         </div>
 
-        {/* Expandable bottom section switcher */}
-        <div className="h-9 shrink-0 flex items-center bg-[#15171a] border-b border-[#272b32] px-2 gap-1">
-          <button
-            type="button"
-            onClick={() => setMobilePanel('timeline')}
-            className={`flex-1 h-7 flex items-center justify-center gap-1.5 rounded-sm text-[11px] font-medium ${
-              mobilePanel === 'timeline'
-                ? 'bg-[#23272e] text-[#eceef2]'
-                : 'text-[#8b939e]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Tracks</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobilePanel('inspector')}
-            className={`flex-1 h-7 flex items-center justify-center gap-1.5 rounded-sm text-[11px] font-medium ${
-              mobilePanel === 'inspector'
-                ? 'bg-[#23272e] text-[#eceef2]'
-                : 'text-[#8b939e]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Settings</span>
-          </button>
-        </div>
-
-        {/* Active Mobile Drawer Content */}
+        {/* Direct Generate / Audio / Settings panel */}
         <div className="flex-1 min-h-0 overflow-hidden">
-          {mobilePanel === 'timeline' ? (
-            <TimelineDock
-              project={project}
-              selectedSceneId={selectedScene?.id ?? ''}
-              selectedSfxId={selectedSfxId}
-              playheadSec={playheadSec}
-              onSelectScene={handleSelectScene}
-              onSelectSfx={(cue) => {
-                setSelectedSfxId(cue?.id ?? null);
-                if (cue) {
-                  setInspectorTab('audio');
-                  setMobilePanel('inspector');
-                }
-              }}
-              onSeek={handleSeek}
-              onAddScene={() => {
-                const out = addBlankScene(project, selectedScene?.id);
-                commit(() => out.project);
-                setSelectedSceneId(out.newSceneId);
-              }}
-              onDuplicateScene={() => {
-                if (!selectedScene) return;
-                const out = duplicateScene(project, selectedScene.id);
-                commit(() => out.project);
-                if (out.newSceneId) setSelectedSceneId(out.newSceneId);
-              }}
-              onSplitAtPlayhead={() => {
-                const out = splitSceneAtTime(project, playheadSec);
-                if (out.newSceneId) {
-                  commit(() => out.project);
-                  setSelectedSceneId(out.newSceneId);
-                }
-              }}
-              onDeleteScene={() => {
-                if (!selectedScene) return;
-                const idx = project.scenes.findIndex((s) => s.id === selectedScene.id);
-                commit((p) => deleteScene(p, selectedScene.id));
-                const fallback = project.scenes[Math.max(0, idx - 1)] || project.scenes[0];
-                if (fallback) setSelectedSceneId(fallback.id);
-              }}
-              onMoveScene={(dir) => {
-                const idx = project.scenes.findIndex((s) => s.id === selectedScene?.id);
-                if (idx < 0) return;
-                commit((p) => reorderScenes(p, idx, idx + dir));
-              }}
-              onResizeScene={(sceneId, durationSec) =>
-                commit((p) => resizeSceneDuration(p, sceneId, durationSec))
-              }
-              onToggleTrackFlag={(track, flag) =>
-                commit((p) => {
-                  if (track === 'vo') {
-                    return touchProject({ ...p, voTrack: { ...p.voTrack, [flag]: !p.voTrack[flag] } });
-                  }
-                  if (track === 'music') {
-                    return touchProject({ ...p, musicTrack: { ...p.musicTrack, [flag]: !p.musicTrack[flag] } });
-                  }
-                  return touchProject({ ...p, sfxTrack: { ...p.sfxTrack, [flag]: !p.sfxTrack[flag] } });
-                })
-              }
-            />
-          ) : (
-            <InspectorPanel
-              project={project}
-              selectedScene={selectedScene}
-              selectedSfxId={selectedSfxId}
-              activeTab={inspectorTab}
-              onChangeTab={setInspectorTab}
-              onUpdateScene={(id, fn) => commit((p) => updateSceneById(p, id, fn))}
-              onUploadSceneMedia={handleUploadSceneMedia}
-              onUploadSceneVo={handleUploadSceneVo}
-              onSynthesizeSceneVo={handleSynthesizeSceneVo}
-              onReviseScene={handleReviseScene}
-              onUpdateVoTrack={(patch) =>
-                commit((p) => touchProject({ ...p, voTrack: { ...p.voTrack, ...patch } }))
-              }
-              onUpdateMusicTrack={(patch) =>
-                commit((p) => touchProject({ ...p, musicTrack: { ...p.musicTrack, ...patch } }))
-              }
-              onUploadMusicFile={handleUploadMusicFile}
-              onUpdateSfxTrack={(patch) =>
-                commit((p) => touchProject({ ...p, sfxTrack: { ...p.sfxTrack, ...patch } }))
-              }
-              onAddSfxCue={() =>
-                commit((p) =>
-                  addSfxCue(p, {
-                    label: 'Foley Cue',
-                    kind: 'soft-tick',
-                    timeSec: playheadSec,
-                    durationSec: 0.6,
-                    gainDb: -8,
-                    sceneId: selectedScene?.id,
-                  })
-                )
-              }
-              onUpdateSfxCue={(cueId, patch) => commit((p) => updateSfxCue(p, cueId, patch))}
-              onDeleteSfxCue={(cueId) => {
-                commit((p) => deleteSfxCue(p, cueId));
-                if (selectedSfxId === cueId) setSelectedSfxId(null);
-              }}
-              onAuditionSfx={(cue) =>
-                sharedAudioScheduler.auditionSfx(
-                  cue,
-                  project.settings.masterGainDb,
-                  project.sfxTrack.gainDb
-                )
-              }
-              onUpdateSettings={(patch) =>
-                commit((p) => touchProject({ ...p, settings: { ...p.settings, ...patch } }))
-              }
-              onUpdateBrand={(patch) =>
-                commit((p) => touchProject({ ...p, brand: { ...p.brand, ...patch } }))
-              }
-              onUpdateBrief={(patch) =>
-                commit((p) => touchProject({ ...p, brief: { ...p.brief, ...patch } }))
-              }
-              onUploadBrandLogo={handleUploadBrandLogo}
-              onOpenBriefModal={() => setBriefModalOpen(true)}
-              voBusySceneId={voBusySceneId}
-            />
-          )}
+          <InspectorPanel {...inspectorProps} />
         </div>
       </div>
 
-      {/* Transient feedback notice (real operation result only) */}
       {toast && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[#1c1f24] border border-[#363c46] text-[#eceef2] text-[11px] px-3 py-1.5 rounded-sm shadow-xl"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[#1c1f24] border border-[#323842] text-[#eceef2] text-[12px] px-3.5 py-1.5 rounded-[2px] shadow-xl"
         >
           {toast}
         </div>
       )}
 
-      {/* Dialogs */}
       <BriefModal
         open={briefModalOpen}
         onClose={() => setBriefModalOpen(false)}
@@ -1120,9 +846,7 @@ export default function App() {
         onClose={() => setValidationOpen(false)}
         onJumpToScene={(sceneId) => {
           handleSelectScene(sceneId, true);
-          setInspectorTab('scene');
-          setInspectorOpen(true);
-          setMobilePanel('inspector');
+          setInspectorTab('generate');
         }}
       />
       <ExportModal

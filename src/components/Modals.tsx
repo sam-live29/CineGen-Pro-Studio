@@ -349,7 +349,7 @@ export function ExportModal({ open, project, issues, onClose }: ExportModalProps
         </div>
 
         <div className="p-4 space-y-3 text-[11px]">
-          <dl className="grid grid-cols-2 gap-y-2 gap-x-3 bg-[#111316] border border-[#272b32] p-3 rounded-sm font-mono tabular-nums">
+          <dl className="grid grid-cols-2 gap-y-1.5 gap-x-3 py-2 border-y border-[#22262c] font-mono tabular-nums">
             <dt className="text-[#707885]">Resolution</dt>
             <dd className="text-right text-[#eceef2]">{project.settings.resolution}</dd>
             <dt className="text-[#707885]">Aspect Ratio</dt>
@@ -367,23 +367,23 @@ export function ExportModal({ open, project, issues, onClose }: ExportModalProps
           </p>
 
           {!caps.mediaRecorderSupported && (
-            <div className="p-2.5 bg-[#2a1718] border border-[#5a2a2d] text-[#f87171] rounded-sm">
-              MediaRecorder video encoding is not supported in this browser. Download the .studio.json project file to continue on Chrome or Edge.
-            </div>
+            <p className="text-[#f87171]">
+              MediaRecorder video encoding is not supported in this browser. Export the .studio.json project file to continue on Chrome or Edge.
+            </p>
           )}
 
           {errors.length > 0 && (
-            <div className="p-2.5 bg-[#2a1718] border border-[#5a2a2d] text-[#f87171] rounded-sm flex items-start gap-2">
-              <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <p className="text-[#f87171] flex items-center gap-1.5">
+              <XCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{errors.length} validation error(s) found. Resolve them before final delivery.</span>
-            </div>
+            </p>
           )}
 
           {errors.length === 0 && warnings.length > 0 && (
-            <div className="p-2.5 bg-[#282115] border border-[#5a4620] text-[#f59e0b] rounded-sm flex items-start gap-2">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <p className="text-[#e8a44c] flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               <span>{warnings.length} validation warning(s) noted (e.g., unrendered VO scripts or pacing notes).</span>
-            </div>
+            </p>
           )}
 
           {rendering && (
