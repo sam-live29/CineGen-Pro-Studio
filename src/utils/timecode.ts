@@ -44,6 +44,18 @@ export function formatTimecode(seconds: number, fps = 24): string {
   return `${pad(hrs)}:${pad(mins)}:${pad(secs)}:${pad(frames)}`;
 }
 
+export function formatClockTime(seconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  const secs = safe % 60;
+  const mins = Math.floor(safe / 60) % 60;
+  const hrs = Math.floor(safe / 3600);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (hrs > 0) {
+    return `${hrs}:${pad(mins)}:${pad(secs)}`;
+  }
+  return `${mins}:${pad(secs)}`;
+}
+
 export function formatShortDuration(seconds: number): string {
   const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
   return `${safe.toFixed(1)}s`;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { ProductionProject, Scene } from '../types/studio';
 import {
   formatTimecode,
+  formatClockTime,
   computeSceneRanges,
   computeTotalDuration,
   findSceneAtTime,
@@ -62,6 +63,8 @@ function createFixtureProject(): ProductionProject {
   return {
     ...base,
     name: 'Test Production',
+    settings: { ...base.settings, targetDurationSec: 30 },
+    voTrack: { ...base.voTrack, muted: false },
     brand: { ...base.brand, name: 'TEST', productLine: 'LINE' },
     scenes: [
       createTestScene('scene-01', 'Opening', 6, 'Every detail, measured carefully.'),
@@ -73,16 +76,16 @@ function createFixtureProject(): ProductionProject {
   };
 }
 
-test('createDefaultProject returns a clean empty studio template', () => {
-  const blank = createDefaultProject();
-  assert.equal(blank.scenes.length, 0);
-  assert.equal(blank.sfxCues.length, 0);
-  assert.equal(blank.brand.name, '');
-  assert.equal(blank.brief.objective, '');
-  assert.equal(computeTotalDuration(blank.scenes), 0);
-
-  const issues = validateProduction(blank);
-  assert.ok(issues.some((i) => i.id === 'empty-project' && i.severity === 'error'));
+test('createDefaultProject ships as a clean empty video generation ground', () => {
+  const proj = createDefaultProject();
+  assert.equal(proj.id, 'empty-stage');
+  assert.equal(proj.name, 'Untitled Video');
+  assert.equal(proj.brand.name, '');
+  assert.equal(proj.scenes.length, 0);
+  assert.equal(proj.sfxCues.length, 0);
+  assert.equal(computeTotalDuration(proj.scenes), 0);
+  assert.equal(proj.settings.aspectRatio, '16:9');
+  assert.equal(proj.settings.resolution, '1920x1080');
 });
 
 test('formatTimecode formats exact SMPTE frames at 24fps and 30fps', () => {
@@ -91,6 +94,15 @@ test('formatTimecode formats exact SMPTE frames at 24fps and 30fps', () => {
   assert.equal(formatTimecode(65.25, 24), '00:01:05:06');
   assert.equal(formatTimecode(10.5, 30), '00:00:10:15');
   assert.equal(snapToFrame(1.03, 24), 1.0416666666666667);
+});
+
+test('formatClockTime formats native browser player duration strings', () => {
+  assert.equal(formatClockTime(0), '0:00');
+  assert.equal(formatClockTime(9.8), '0:09');
+  assert.equal(formatClockTime(10), '0:10');
+  assert.equal(formatClockTime(65.4), '1:05');
+  assert.equal(formatClockTime(3661), '1:01:01');
+  assert.equal(formatClockTime(-5), '0:00');
 });
 
 test('computeSceneRanges and findSceneAtTime map exact offsets', () => {

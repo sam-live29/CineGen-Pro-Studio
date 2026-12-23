@@ -1,29 +1,35 @@
 import type { ProductionProject } from '../types/studio';
 
 /**
- * Blank studio project template.
- * Populate `scenes`, `brand`, `brief`, and `sfxCues` here when generating
- * a new production in the existing studio workspace.
+ * Empty video generation ground.
+ *
+ * When a user asks to create a video via Google AI Studio chat:
+ * 1. Ask for any screenshot/logo/website reference, target platform/aspect ratio
+ *    (e.g. 9:16 for Instagram/TikTok/Shorts, 16:9 for YouTube/web, 1:1 or 4:5 for feed),
+ *    duration, visual mood, and voiceover preference.
+ * 2. Generate cohesive visual assets into src/assets/images/ and optional TTS voiceover
+ *    WAV clips into src/assets/audio/ (see AGENTS.md for the full workflow).
+ * 3. Populate this returned project object without modifying the simple browser player UI.
  */
 export function createDefaultProject(): ProductionProject {
   return {
-    id: 'untitled-project',
+    id: 'empty-stage',
     version: 1,
-    name: 'Untitled Project',
+    name: 'Untitled Video',
     updatedAt: new Date('2026-12-23T00:00:00.000Z').toISOString(),
     settings: {
       aspectRatio: '16:9',
       resolution: '1920x1080',
-      frameRate: 24,
-      targetDurationSec: 30,
+      frameRate: 30,
+      targetDurationSec: 0,
       masterGainDb: -1.5,
       masterMuted: false,
     },
     brand: {
       name: '',
       productLine: '',
-      accentHex: '#d97724',
-      palette: ['#0e0f11', '#1c1f24', '#8b939e', '#d97724', '#eceef2'],
+      accentHex: '#2563eb',
+      palette: [],
     },
     brief: {
       objective: '',
@@ -36,20 +42,20 @@ export function createDefaultProject(): ProductionProject {
     },
     scenes: [],
     voTrack: {
-      voice: 'Charon',
-      style: '',
-      gainDb: -1,
+      voice: 'Kore',
+      style: 'Clear, natural narrator',
+      gainDb: 0,
       muted: false,
       solo: false,
       duckingDb: -9,
     },
     musicTrack: {
       preset: 'minimal-pulse',
-      title: 'Minimal Pulse',
-      bpm: 80,
-      gainDb: -12,
-      fadeInSec: 1.0,
-      fadeOutSec: 2.0,
+      title: 'Clean Pulse',
+      bpm: 108,
+      gainDb: -11,
+      fadeInSec: 0.35,
+      fadeOutSec: 1.1,
       muted: false,
       solo: false,
     },

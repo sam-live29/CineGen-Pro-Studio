@@ -41,9 +41,12 @@ export type SfxKind = 'soft-tick' | 'whoosh' | 'low-impact' | 'chime' | 'shutter
 export interface SceneOverlay {
   headline: string;
   subline: string;
+  urlLine?: string;
   position: OverlayPosition;
   scale: number; // 0.7 - 1.4
   showBrandMark: boolean;
+  tone?: 'light' | 'dark'; // 'light' = white ink on dark frame, 'dark' = dark ink on clean light frame
+  vignette?: boolean;
 }
 
 export interface SceneVoiceover {

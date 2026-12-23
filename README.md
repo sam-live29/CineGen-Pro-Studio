@@ -1,8 +1,20 @@
 # Production Studio
 
-A minimal, unbranded, aspect-ratio-locked video generation ground. No headers, no settings drawers, no audio/video control panels, and no sample media—just a clean, dynamic stage ready to render generated videos on any screen, website, or custom iframe without stretching or distortion.
+A clean, unbranded, aspect-ratio-locked video generation ground built for prompt-driven video production inside Google AI Studio. Shipped empty—with no sample videos, no bloated UI, and high-quality MP4 export ready under the hood.
 
-## Screenshots
+## How It Works
+
+1. **Open or remix this app in Google AI Studio.**
+2. **Ask in chat:** *"Hi, please generate me a commercial video of this app."*
+3. **Share quick details when asked:**
+   - Screenshots, logo, or website link (optional reference)
+   - Target platform and frame size (`9:16` for Instagram Reels / TikTok / Shorts, `16:9` for YouTube / web, `1:1` or `4:5` for feeds)
+   - Duration, visual mood, and voiceover vs. music-only preference
+4. **Preview & download like a normal browser video:**
+   - When scenes are loaded, standard browser-style controls appear (`Play/Pause`, `M:SS / M:SS`, seek bar, `Mute`, `Fullscreen`, and `⋮` 3-dots menu with **Download**, **Playback speed**, and **Loop**).
+   - Clicking **⋮ → Download** renders a high-bitrate **H.264 `.mp4` with AAC audio** offline using WebCodecs + `mp4-muxer` (with automatic `MediaRecorder` fallback when WebCodecs isn't available).
+
+## Screenshots (Empty Stage)
 
 ### Desktop & Custom Iframe (`16:9`)
 
@@ -16,47 +28,48 @@ A minimal, unbranded, aspect-ratio-locked video generation ground. No headers, n
 | --- | --- | --- |
 | ![Desktop 9:16 stage](docs/desktop-9x16.png) | ![Mobile 16:9 stage](docs/mobile-16x9.png) | ![Mobile 9:16 stage](docs/mobile-9x16.png) |
 
-## For AI Agents & Google AI Studio
-
-This app is already built as a pure video display and generation ground.
-
-- **Do not rebuild the app or add settings, audio, video, inspector, or toolbar panels.**
-- **Populate `src/data/defaultProject.ts`** (`createDefaultProject()`) with generated `scenes`, `settings`, `brand`, `brief`, `voTrack`, `musicTrack`, and `sfxCues`.
-- Save generated images or videos inside `src/assets/` and reference them with root-relative paths (e.g. `/src/assets/images/scene_01.jpg`).
-- Existing rendering, audio mixing, and Gemini server routes stay ready under the hood (`src/utils/exporter.ts`, `src/utils/audioEngine.ts`, `server.ts`).
-
 ## Dynamic Aspect-Ratio Locking
 
-The stage computes the largest exact `width × height` that fits inside its container using `ResizeObserver` and `computeFittedStageRect()` (`src/utils/stageFit.ts`). Whether embedded inside a narrow sidebar, a short iframe, a desktop browser, or a mobile device, the frame preserves its exact ratio (`16:9`, `9:16`, `1:1`, or `4:5`) without stretching, squashing, or bending.
+The stage computes the exact largest `width × height` inside its container using `ResizeObserver` and `computeFittedStageRect()` (`src/utils/stageFit.ts`). It never stretches, squashes, or bends inside sidebars, short iframes, desktop browsers, or mobile phones.
 
-You can preview or embed any ratio via query string:
+Preview or embed any frame size via query string:
 
 - `/?aspect=16:9` (default landscape)
-- `/?aspect=9:16` (vertical)
-- `/?aspect=1:1` (square)
-- `/?aspect=4:5` (portrait)
+- `/?aspect=9:16` (Instagram Reels, TikTok, Shorts)
+- `/?aspect=1:1` (square feed)
+- `/?aspect=4:5` (portrait feed)
 
-When scenes are populated, clicking the frame toggles playback and a minimal floating playback bar appears inside the bottom edge of the frame (never adding external height that could compress the aspect ratio). Keyboard shortcuts: `Space` to play/pause and `M` to mute.
+Keyboard shortcuts: `Space` / `K` to play or pause, `M` to mute, `F` for fullscreen.
+
+## Backend Capabilities Ready Out of the Box
+
+- **AI workflow instructions:** `AGENTS.md` guides AI assistants to ask intake questions first and work purely in the backend/data layer without adding UI clutter.
+- **High-quality MP4 export:** `mp4-muxer` + WebCodecs (`src/utils/exporter.ts`) with offline stereo audio mixing via `OfflineAudioContext` (`src/utils/audioEngine.ts`), plus automatic `MediaRecorder` fallback.
+- **Server-side Gemini routes (`server.ts`):**
+  - `POST /api/plan-production` — structured storyboard & timing plan
+  - `POST /api/revise-scene` — surgical single-scene updates
+  - `POST /api/generate-voiceover` — natural TTS narration (`gemini-3.8-flash-lite-tts` on `v1beta`)
 
 ## Structure
 
 ```text
-├── docs/                          # Grouped real screenshots (desktop, iframe, vertical, mobile)
-├── server.ts                      # Express server + optional @google/genai routes
+├── AGENTS.md                      # AI intake & backend-only video generation guide
+├── docs/                          # Grouped responsive stage screenshots
+├── server.ts                      # Express server + Gemini planning & TTS routes
 ├── src/
-│   ├── App.tsx                    # Mounts the pure VideoGround stage + playback state
-│   ├── index.css                  # Minimal dark matte canvas styles
+│   ├── App.tsx                    # VideoGround host, playback clock, speed/loop/download
+│   ├── index.css                  # Matte dark canvas & native scrubber styling
 │   ├── components/
-│   │   └── VideoGround.tsx        # Dynamic aspect-ratio-locked frame & floating playback bar
+│   │   └── VideoGround.tsx        # Aspect-ratio-locked frame & browser-style player
 │   ├── data/
-│   │   └── defaultProject.ts      # Empty project feed (populate generated videos here)
-│   ├── types/studio.ts            # Shared video, scene, and audio types
+│   │   └── defaultProject.ts      # Empty stage template (AI populates generated videos here)
+│   ├── types/studio.ts            # Shared video, scene, brand, and audio types
 │   └── utils/
-│       ├── stageFit.ts            # Pure aspect-ratio containment & URL aspect resolver
-│       ├── timecode.ts            # Timecode, resolution presets, and duration math
-│       ├── audioEngine.ts         # Web Audio scheduler for VO, music, and SFX
-│       ├── exporter.ts            # Canvas 2D compositor & MediaRecorder exporter
-│       └── studio.test.ts         # Unit tests including dynamic stage fitting
+│       ├── stageFit.ts            # Exact aspect-ratio containment math
+│       ├── timecode.ts            # SMPTE & M:SS clock formatters, duration helpers
+│       ├── audioEngine.ts         # Real-time scheduler + offline audio mixdown renderer
+│       ├── exporter.ts            # Canvas compositor + WebCodecs MP4 (mp4-muxer) & fallback
+│       └── studio.test.ts         # Unit tests
 ├── LICENSE                        # MIT License
 └── README.md
 ```

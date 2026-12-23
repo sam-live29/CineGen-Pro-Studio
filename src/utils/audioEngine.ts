@@ -284,111 +284,238 @@ export class StudioAudioScheduler {
   async start(
     project: ProductionProject,
     startOffsetSec: number,
-    customDestination?: AudioNode
+    customDestination?: AudioNode,
+    playbackRate = 1
   ): Promise<void> {
     this.stop();
     const ctx = this.ensureContext();
     if (ctx.state === 'suspended') {
       await ctx.resume();
     }
+    const safeRate = Math.max(0.25, Math.min(4, Number.isFinite(playbackRate) ? playbackRate : 1));
     const dest = customDestination || this.analyser || ctx.destination;
-    const now = ctx.currentTime + 0.03;
     const totalDur = Math.max(0.5, computeTotalDuration(project.scenes));
     const remaining = Math.max(0, totalDur - startOffsetSec);
     if (remaining <= 0.05 || project.settings.masterMuted) return;
 
     const anySolo = project.voTrack.solo || project.musicTrack.solo || project.sfxTrack.solo;
-
-    // 1. Music bed with fade & VO auto-ducking curve
     const playMusic = !project.musicTrack.muted && (!anySolo || project.musicTrack.solo);
+    const playVo = !project.voTrack.muted && (!anySolo || project.voTrack.solo);
+    const playSfx = !project.sfxTrack.muted && (!anySolo || project.sfxTrack.solo);
+
+    // Pre-decode all required buffers before locking start time so opening syllables never clip.
+    let musicBuf: AudioBuffer | null = null;
     if (playMusic) {
       try {
-        const musicBuf = await this.getMusicBuffer(project, ctx);
-        const src = ctx.createBufferSource();
-        src.buffer = musicBuf;
-        src.loop = musicBuf.duration < totalDur;
-
-        const gainNode = ctx.createGain();
-        const steps = Math.max(12, Math.ceil(remaining * 8));
-        const initialGain = computeMusicGainAtTime(project, startOffsetSec);
-        gainNode.gain.setValueAtTime(Math.max(0.0001, initialGain), now);
-        for (let i = 1; i <= steps; i++) {
-          const dt = (i / steps) * remaining;
-          const targetG = computeMusicGainAtTime(project, startOffsetSec + dt);
-          gainNode.gain.linearRampToValueAtTime(Math.max(0.0001, targetG), now + dt);
-        }
-
-        src.connect(gainNode);
-        gainNode.connect(dest);
-        const offsetMod = src.loop ? startOffsetSec % musicBuf.duration : Math.min(startOffsetSec, Math.max(0, musicBuf.duration - 0.05));
-        src.start(now, offsetMod);
-        src.stop(now + remaining + 0.05);
-        this.activeNodes.push(src, gainNode);
+        musicBuf = await this.getMusicBuffer(project, ctx);
       } catch {
-        // Music decode error ignored gracefully; visual preview continues
+        musicBuf = null;
       }
     }
 
-    // 2. Voiceover clips per scene
-    const playVo = !project.voTrack.muted && (!anySolo || project.voTrack.solo);
+    const voItems: { buf: AudioBuffer; clipStart: number; clipEnd: number; sceneEnd: number }[] = [];
     if (playVo) {
       const ranges = computeSceneRanges(project.scenes);
-      const voGainLinear = dbToGain(project.voTrack.gainDb + project.settings.masterGainDb);
-      for (const r of ranges) {
-        if (!r.scene.voiceover.audioUrl) continue;
-        const clipStart = r.startSec + r.scene.voiceover.startOffsetSec;
-        try {
-          const buf = await this.getOrDecode(this.voCache, r.scene.voiceover.audioUrl, ctx);
-          const clipEnd = Math.min(r.endSec, clipStart + buf.duration);
-          if (clipEnd <= startOffsetSec) continue;
-
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-          const g = ctx.createGain();
-          g.gain.value = voGainLinear;
-          src.connect(g);
-          g.connect(dest);
-
-          if (clipStart >= startOffsetSec) {
-            src.start(now + (clipStart - startOffsetSec), 0, Math.min(buf.duration, r.endSec - clipStart));
-          } else {
-            const seekInClip = startOffsetSec - clipStart;
-            const playDur = Math.max(0.05, Math.min(buf.duration - seekInClip, clipEnd - startOffsetSec));
-            src.start(now, seekInClip, playDur);
+      await Promise.all(
+        ranges.map(async (r) => {
+          if (!r.scene.voiceover.audioUrl) return;
+          const clipStart = r.startSec + r.scene.voiceover.startOffsetSec;
+          try {
+            const buf = await this.getOrDecode(this.voCache, r.scene.voiceover.audioUrl, ctx);
+            const clipEnd = Math.min(r.endSec, clipStart + buf.duration);
+            if (clipEnd > startOffsetSec) {
+              voItems.push({ buf, clipStart, clipEnd, sceneEnd: r.endSec });
+            }
+          } catch {
+            // Skip unplayable VO buffer
           }
-          this.activeNodes.push(src, g);
-        } catch {
-          // Skip unplayable VO buffer
+        })
+      );
+    }
+
+    const sfxDecoded = new Map<string, AudioBuffer>();
+    if (playSfx) {
+      await Promise.all(
+        project.sfxCues.map(async (cue) => {
+          if (!cue.audioUrl || cue.timeSec + 0.05 < startOffsetSec || cue.timeSec >= totalDur) return;
+          try {
+            const buf = await this.getOrDecode(this.sfxCache, cue.audioUrl, ctx);
+            sfxDecoded.set(cue.id, buf);
+          } catch {
+            // Fall through to synthesized SFX
+          }
+        })
+      );
+    }
+
+    const now = ctx.currentTime + 0.04;
+
+    // 1. Music bed with fade & VO auto-ducking curve
+    if (musicBuf) {
+      const src = ctx.createBufferSource();
+      src.buffer = musicBuf;
+      src.loop = musicBuf.duration < totalDur;
+      src.playbackRate.value = safeRate;
+
+      const gainNode = ctx.createGain();
+      const steps = Math.max(12, Math.ceil(remaining * 8));
+      const initialGain = computeMusicGainAtTime(project, startOffsetSec);
+      gainNode.gain.setValueAtTime(Math.max(0.0001, initialGain), now);
+      for (let i = 1; i <= steps; i++) {
+        const dt = (i / steps) * remaining;
+        const targetG = computeMusicGainAtTime(project, startOffsetSec + dt);
+        gainNode.gain.linearRampToValueAtTime(Math.max(0.0001, targetG), now + dt / safeRate);
+      }
+
+      src.connect(gainNode);
+      gainNode.connect(dest);
+      const offsetMod = src.loop ? startOffsetSec % musicBuf.duration : Math.min(startOffsetSec, Math.max(0, musicBuf.duration - 0.05));
+      src.start(now, offsetMod);
+      src.stop(now + remaining / safeRate + 0.05);
+      this.activeNodes.push(src, gainNode);
+    }
+
+    // 2. Voiceover clips per scene
+    if (voItems.length > 0) {
+      const voGainLinear = dbToGain(project.voTrack.gainDb + project.settings.masterGainDb);
+      for (const item of voItems) {
+        const src = ctx.createBufferSource();
+        src.buffer = item.buf;
+        src.playbackRate.value = safeRate;
+        const g = ctx.createGain();
+        g.gain.value = voGainLinear;
+        src.connect(g);
+        g.connect(dest);
+
+        if (item.clipStart >= startOffsetSec) {
+          src.start(now + (item.clipStart - startOffsetSec) / safeRate, 0, Math.min(item.buf.duration, item.sceneEnd - item.clipStart));
+        } else {
+          const seekInClip = startOffsetSec - item.clipStart;
+          const playDur = Math.max(0.05, Math.min(item.buf.duration - seekInClip, item.clipEnd - startOffsetSec));
+          src.start(now, seekInClip, playDur);
         }
+        this.activeNodes.push(src, g);
       }
     }
 
     // 3. Synced SFX cues
-    const playSfx = !project.sfxTrack.muted && (!anySolo || project.sfxTrack.solo);
     if (playSfx) {
       for (const cue of project.sfxCues) {
         if (cue.timeSec + 0.05 < startOffsetSec || cue.timeSec >= totalDur) continue;
         const gain = dbToGain(cue.gainDb + project.sfxTrack.gainDb + project.settings.masterGainDb);
-        const when = now + Math.max(0, cue.timeSec - startOffsetSec);
-        if (cue.audioUrl) {
-          try {
-            const buf = await this.getOrDecode(this.sfxCache, cue.audioUrl, ctx);
-            const src = ctx.createBufferSource();
-            src.buffer = buf;
-            const g = ctx.createGain();
-            g.gain.value = gain;
-            src.connect(g);
-            g.connect(dest);
-            src.start(when);
-            this.activeNodes.push(src, g);
-            continue;
-          } catch {
-            // Fall through to synthesized SFX
-          }
+        const when = now + Math.max(0, cue.timeSec - startOffsetSec) / safeRate;
+        const buf = sfxDecoded.get(cue.id);
+        if (buf) {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = safeRate;
+          const g = ctx.createGain();
+          g.gain.value = gain;
+          src.connect(g);
+          g.connect(dest);
+          src.start(when);
+          this.activeNodes.push(src, g);
+          continue;
         }
-        scheduleSfxCue(ctx, dest, cue.kind, when, cue.durationSec, gain);
+        scheduleSfxCue(ctx, dest, cue.kind, when, cue.durationSec / safeRate, gain);
       }
     }
+  }
+
+  /**
+   * Renders the full mixed timeline soundtrack (music bed with auto-ducking +
+   * VO clips + synced SFX cues) offline into a stereo AudioBuffer for WebCodecs MP4 export.
+   */
+  async renderOfflineMix(project: ProductionProject, sampleRate = 48000): Promise<AudioBuffer> {
+    const totalDur = Math.max(0.5, computeTotalDuration(project.scenes));
+    const totalFrames = Math.max(1, Math.ceil(totalDur * sampleRate));
+    const offline = new OfflineAudioContext(2, totalFrames, sampleRate);
+
+    if (project.settings.masterMuted) {
+      return offline.startRendering();
+    }
+
+    const anySolo = project.voTrack.solo || project.musicTrack.solo || project.sfxTrack.solo;
+    const playMusic = !project.musicTrack.muted && (!anySolo || project.musicTrack.solo);
+    const playVo = !project.voTrack.muted && (!anySolo || project.voTrack.solo);
+    const playSfx = !project.sfxTrack.muted && (!anySolo || project.sfxTrack.solo);
+
+    if (playMusic) {
+      try {
+        const musicBuf = project.musicTrack.audioUrl
+          ? await decodeAudioUrl(offline as unknown as AudioContext, project.musicTrack.audioUrl)
+          : await renderMusicPresetBuffer(project.musicTrack.preset, totalDur, project.musicTrack.bpm, sampleRate);
+        const src = offline.createBufferSource();
+        src.buffer = musicBuf;
+        src.loop = musicBuf.duration < totalDur;
+
+        const gainNode = offline.createGain();
+        const steps = Math.max(16, Math.ceil(totalDur * 10));
+        gainNode.gain.setValueAtTime(Math.max(0.0001, computeMusicGainAtTime(project, 0)), 0);
+        for (let i = 1; i <= steps; i++) {
+          const t = (i / steps) * totalDur;
+          gainNode.gain.linearRampToValueAtTime(Math.max(0.0001, computeMusicGainAtTime(project, t)), t);
+        }
+        src.connect(gainNode);
+        gainNode.connect(offline.destination);
+        src.start(0);
+        src.stop(totalDur);
+      } catch {
+        // Skip music bed if decode fails
+      }
+    }
+
+    if (playVo) {
+      const ranges = computeSceneRanges(project.scenes);
+      const voGainLinear = dbToGain(project.voTrack.gainDb + project.settings.masterGainDb);
+      await Promise.all(
+        ranges.map(async (r) => {
+          if (!r.scene.voiceover.audioUrl) return;
+          try {
+            const buf = await decodeAudioUrl(offline as unknown as AudioContext, r.scene.voiceover.audioUrl);
+            const clipStart = r.startSec + r.scene.voiceover.startOffsetSec;
+            const maxPlay = Math.max(0.05, Math.min(buf.duration, r.endSec - clipStart));
+            if (clipStart >= totalDur || maxPlay <= 0.05) return;
+            const src = offline.createBufferSource();
+            src.buffer = buf;
+            const g = offline.createGain();
+            g.gain.value = voGainLinear;
+            src.connect(g);
+            g.connect(offline.destination);
+            src.start(Math.max(0, clipStart), 0, maxPlay);
+          } catch {
+            // Skip unplayable VO buffer
+          }
+        })
+      );
+    }
+
+    if (playSfx) {
+      await Promise.all(
+        project.sfxCues.map(async (cue) => {
+          if (cue.timeSec >= totalDur) return;
+          const gain = dbToGain(cue.gainDb + project.sfxTrack.gainDb + project.settings.masterGainDb);
+          if (cue.audioUrl) {
+            try {
+              const buf = await decodeAudioUrl(offline as unknown as AudioContext, cue.audioUrl);
+              const src = offline.createBufferSource();
+              src.buffer = buf;
+              const g = offline.createGain();
+              g.gain.value = gain;
+              src.connect(g);
+              g.connect(offline.destination);
+              src.start(Math.max(0, cue.timeSec));
+              return;
+            } catch {
+              // Fall through to synthesized SFX
+            }
+          }
+          scheduleSfxCue(offline, offline.destination, cue.kind, Math.max(0, cue.timeSec), cue.durationSec, gain);
+        })
+      );
+    }
+
+    return offline.startRendering();
   }
 }
 

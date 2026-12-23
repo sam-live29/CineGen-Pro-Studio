@@ -27,38 +27,71 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Minimal hairline playback scrub bar */
-input[type="range"].studio-slider {
+/* Native browser HTML5 <video> timeline scrubber */
+input[type="range"].browser-video-scrubber {
   -webkit-appearance: none;
   appearance: none;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.24);
-  border-radius: 1px;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
   outline: none;
 }
 
-input[type="range"].studio-slider::-webkit-slider-thumb {
+input[type="range"].browser-video-scrubber::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.95) var(--progress, 0%),
+    rgba(255, 255, 255, 0.32) var(--progress, 0%),
+    rgba(255, 255, 255, 0.32) 100%
+  );
+}
+
+input[type="range"].browser-video-scrubber::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 1px;
-  background: #eceef2;
-  cursor: pointer;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: transform 120ms ease;
 }
 
-input[type="range"].studio-slider::-moz-range-thumb {
-  width: 8px;
-  height: 8px;
-  border-radius: 1px;
-  background: #eceef2;
+input[type="range"].browser-video-scrubber:hover::-webkit-slider-thumb,
+input[type="range"].browser-video-scrubber:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+input[type="range"].browser-video-scrubber::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+input[type="range"].browser-video-scrubber::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+input[type="range"].browser-video-scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
   border: 0;
-  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
-input[type="range"].studio-slider:focus-visible {
-  outline: 1px solid rgba(255, 255, 255, 0.65);
-  outline-offset: 3px;
+input[type="range"].browser-video-scrubber:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {
