@@ -43,6 +43,7 @@ import {
   generateSubtitlesSrt,
   generateSubtitlesVtt,
 } from './promptBuilder';
+import { listSkillRecipes, searchSkillRecipes } from './recipeCatalog';
 
 function createTestScene(id: string, title: string, durationSec: number, script: string, showBrandMark = false): Scene {
   return {
@@ -353,5 +354,17 @@ test('promptBuilder helpers generate locked prompts, exact frame durations, came
   assert.ok(srt.includes('Every detail, measured carefully.'));
   assert.ok(vtt.startsWith('WEBVTT'));
   assert.ok(vtt.includes('00:00:00.400 --> '));
+});
+
+test('recipeCatalog exposes 1,056 unique executable video recipes with keyword search', () => {
+  const all = listSkillRecipes();
+  assert.equal(all.length, 1056);
+  assert.equal(new Set(all.map((r) => r.id)).size, 1056);
+
+  const hits = searchSkillRecipes('instagram reels saas launch', 5);
+  assert.equal(hits.length, 5);
+  assert.equal(hits[0].platformId, 'instagram-reels');
+  assert.equal(hits[0].aspectRatio, '9:16');
+  assert.equal(hits[0].cameraMoves[hits[0].cameraMoves.length - 1], 'static');
 });
 

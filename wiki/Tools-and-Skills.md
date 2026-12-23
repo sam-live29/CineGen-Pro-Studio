@@ -1,8 +1,8 @@
 # Tools and Skills
 
-Production Studio bundles **14 domain skills** and **zero-dependency helper tools** so every video generation workflow stays fast, consistent, and lightweight.
+Production Studio bundles **18 clean native skills**, **1,056 executable video recipes**, and **zero-dependency helper tools** so every workflow stays fast, license-clean (`MITNC-1.0`), and lightweight.
 
-## 14 Installed Skills (`skills/`)
+## 18 Installed Skills (`skills/`)
 
 | Skill | When it applies |
 | --- | --- |
@@ -20,6 +20,19 @@ Production Studio bundles **14 domain skills** and **zero-dependency helper tool
 | `script-to-storyboard` | Converting raw copy/tables into exact frame-snapped scenes |
 | `image-prompt-engineering` | 6-part locked-palette, negative-space image prompt formula |
 | `qa-and-export-check` | Preflight validation & H.264/AAC MP4 export readiness |
+| `cinematic-lighting` | Lighting setups, color temperature & continuity |
+| `shot-composition` | Shot scales, framing rules & depth layering |
+| `genre-templates` | 20 commercial & film genre beat blueprints |
+| `narrative-structure` | PAS, AIDA, Before-After-Bridge & 5-stage arc rules |
+
+See `skills/VERIFIED-SOURCES.md` for the GitHub API license & compatibility audit of external public repositories.
+
+## 1,056 Executable Recipes (`src/utils/recipeCatalog.ts`)
+
+Instead of dumping 1,000+ unverified third-party markdown files into the repo, `recipeCatalog.ts` computes **1,056 unique, typed, searchable production recipes** (`12 styles × 8 platforms × 11 genre arcs`) on demand with zero bloat:
+
+- `listSkillRecipes()` — returns all 1,056 verified recipes
+- `searchSkillRecipes(query, limit)` — keyword search across style, platform, ratio, genre, color grade, and transition
 
 ## Built-In Helping Tools
 

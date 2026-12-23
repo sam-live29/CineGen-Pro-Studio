@@ -18,7 +18,7 @@ A clean, unbranded, zero-setup video generation ground built for prompt-driven v
 
 ## What's Already Installed (Zero Setup)
 
-### 14 Built-In AI Video Skills (`skills/`)
+### 18 Built-In AI Video Skills (`skills/`)
 - `app-commercial` — App, SaaS & product launch commercials
 - `social-reels` — Vertical `9:16` Instagram Reels, TikTok & YouTube Shorts
 - `luxury-brand-film` — Luxury, watch, fragrance & flagship hardware films
@@ -33,8 +33,14 @@ A clean, unbranded, zero-setup video generation ground built for prompt-driven v
 - `script-to-storyboard` — Converting raw scripts/tables into exact timed scenes
 - `image-prompt-engineering` — Locked-palette, negative-space image prompt formula
 - `qa-and-export-check` — Preflight asset, audio & MP4 export verification
+- `cinematic-lighting` — Lighting setups, color temperature & continuity
+- `shot-composition` — Shot scales, framing rules & depth layering
+- `genre-templates` — 20 commercial & film genre beat blueprints
+- `narrative-structure` — PAS, AIDA, Before-After-Bridge & 5-stage arc rules
+- `VERIFIED-SOURCES.md` — License & compatibility audit log for external video skill repos
 
-### Built-In Helping Tools (`src/utils/promptBuilder.ts`, `scripts/`)
+### Built-In Helping Tools (`src/utils/promptBuilder.ts`, `src/utils/recipeCatalog.ts`, `scripts/`)
+- `recipeCatalog.ts` — **1,056 searchable executable video recipes** (`12 styles × 8 platforms × 11 genre arcs`, zero bloat)
 - `npm run tool:check` — Validates `defaultProject.ts`, checks local images/WAVs on disk, verifies narration fit, and reports errors
 - `npm run tool:trim-wav -- <file.wav>` — Trims silence and applies micro de-click fade-in/out to 16-bit PCM WAV narration clips
 - `promptBuilder.ts` — Prompt builder, speech duration estimator, exact frame-snapped duration splitter, camera sequence helper, and `.srt` / `.vtt` caption exporter

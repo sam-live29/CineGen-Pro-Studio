@@ -33,6 +33,11 @@ This repository is a clean, pre-built, zero-setup video generation ground and br
    - `skills/script-to-storyboard/SKILL.md` — Converting raw copy/tables into exact timed scenes
    - `skills/image-prompt-engineering/SKILL.md` — 6-part locked-palette, negative-space image prompt formula
    - `skills/qa-and-export-check/SKILL.md` — Preflight asset, audio & MP4 export checklist
+   - `skills/cinematic-lighting/SKILL.md` — Lighting motifs, color temperature & continuity
+   - `skills/shot-composition/SKILL.md` — Shot scales, framing rules & vertical safe zones
+   - `skills/genre-templates/SKILL.md` — 20 commercial & film genre beat blueprints
+   - `skills/narrative-structure/SKILL.md` — PAS, AIDA, Before-After-Bridge & 5-stage arc rules
+   - `skills/VERIFIED-SOURCES.md` — Verified external GitHub license/compatibility audit log
 
 4. **Use the pre-installed Style Packs & Platform Presets.**
    - **12 Video Style Packs** (`src/data/videoStyles.ts` — `applyVideoStyleToProject` / `resolveStyleByKeyword`):
@@ -54,6 +59,7 @@ This repository is a clean, pre-built, zero-setup video generation ground and br
 6. **Backend-only workflow, helping tools & verification.**
    - Save visual assets in `src/assets/images/` and optional TTS WAV narration clips in `src/assets/audio/` (via `POST /api/generate-voiceover`).
    - Use `src/utils/promptBuilder.ts` (`buildSceneImagePrompt`, `estimateSpeechDurationSec`, `allocateSceneDurations`, `suggestCameraSequence`, `generateSubtitlesSrt`, `generateSubtitlesVtt`).
+   - Search **1,056 executable video recipes** via `src/utils/recipeCatalog.ts` (`listSkillRecipes`, `searchSkillRecipes`).
    - Clean any WAV narration file with `npm run tool:trim-wav -- <input.wav> [output.wav]`.
    - Populate `src/data/defaultProject.ts` (`createDefaultProject()`).
    - Run `npm run tool:check`, `npm test`, `npm run lint`, and `npm run build`, then verify frames and player controls on desktop (`1440×900`) and mobile (`390×844`).
